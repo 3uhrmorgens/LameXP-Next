@@ -12,6 +12,7 @@ class QLineEdit;
 class QCheckBox;
 class QTableWidget;
 class QProgressBar;
+class QPushButton;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -52,6 +53,13 @@ private:
     int batchTotal_ = 0;
     int batchCompleted_ = 0;
     void refreshTotalProgress();
+    void retryFailedSelected();
+    void showSelectedErrorDetails();
+    void cancelSelectedPending();
+    QStringList selectedSources() const;
+    QHash<QString, ConversionJob> lastJobs_;
+    QHash<QString, QString> failureDetails_;
+    QPushButton* pauseButton_ = nullptr;
     QLineEdit* namePattern_ = nullptr;
     QCheckBox* autoNames_ = nullptr;
     QCheckBox* autoFolders_ = nullptr;
