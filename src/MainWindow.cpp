@@ -30,6 +30,7 @@
 #include <QStyle>
 #include <QProgressBar>
 #include <QSize>
+#include <QSizePolicy>
 #include <QHash>
 #include <QStandardPaths>
 #include <QThread>
@@ -305,7 +306,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         progressBySource_[source] = percent;
         for (int i = 0; i < files_->count(); ++i) {
             auto* item = files_->item(i);
-            if (item->text() != source) continue;
+            if (item->data(Qt::UserRole + 1).toString() != source) continue;
             auto* bar = files_->itemWidget(item) ? files_->itemWidget(item)->findChild<QProgressBar*>() : nullptr;
             if (bar) {
                 if (percent < 0) { bar->setRange(0, 0); bar->setFormat(QStringLiteral("Läuft …")); }
@@ -324,9 +325,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(&manager_, &JobManager::jobStarted, this, [this](const QString& source) {
         for (int i = 0; i < files_->count(); ++i) {
             auto* item = files_->item(i);
-            if (item->text() != source) continue;
+            if (item->data(Qt::UserRole + 1).toString() != source) continue;
             item->setToolTip(QStringLiteral("Konvertierung läuft …"));
-            item->setIcon(QApplication::style()->standardIcon(QStyle::SP_BrowserReload));
+            if (auto* widget = files_->itemWidget(item))
+                if (auto* label = widget->findChild<QLabel*>())
+                    label->setText(QStringLiteral("⟳ %1").arg(QFileInfo(source).fileName()));
             item->setData(Qt::UserRole, QStringLiteral("running"));
             break;
         }
@@ -334,13 +337,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(&manager_, &JobManager::jobFinished, this, [this](const QString& source, const QString& destination, bool ok, const QString& detail) {
         for (int i = 0; i < files_->count(); ++i) {
             auto* item = files_->item(i);
-            if (item->text() != source) continue;
+            if (item->data(Qt::UserRole + 1).toString() != source) continue;
             item->setData(Qt::UserRole, ok ? QStringLiteral("done") : QStringLiteral("failed"));
             item->setToolTip(ok
                 ? QStringLiteral("Erfolgreich: %1").arg(destination)
                 : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
-            item->setForeground(ok ? QColor(24, 139, 75) : QColor(188, 57, 57));
-            item->setIcon(QApplication::style()->standardIcon(ok ? QStyle::SP_DialogApplyButton : QStyle::SP_MessageBoxCritical));
+            // Status is rendered by the row widget, not by the underlying item.
             if (auto* widget = files_->itemWidget(item)) {
                 if (auto* bar = widget->findChild<QProgressBar*>()) {
                     bar->setRange(0, 100);
@@ -422,14 +424,23 @@ void MainWindow::addInputPaths(const QStringList& paths) {
     for (const auto& path : paths) {
         const QFileInfo file(path);
         if (!file.isFile() || !file.isReadable()) { ++rejected; continue; }
-        if (files_->findItems(file.absoluteFilePath(), Qt::MatchExactly).isEmpty()) {
-            auto* item = new QListWidgetItem(file.absoluteFilePath(), files_);
+        bool alreadyAdded = false;
+        for (int i = 0; i < files_->count(); ++i)
+            if (files_->item(i)->data(Qt::UserRole + 1).toString() == file.absoluteFilePath())
+                { alreadyAdded = true; break; }
+        if (!alreadyAdded) {
+            // QListWidget would otherwise render its own full-path text behind
+            // our row widget, causing overlapping labels.
+            auto* item = new QListWidgetItem(files_);
+            item->setData(Qt::UserRole + 1, file.absoluteFilePath());
+            item->setToolTip(file.absoluteFilePath());
             auto* content = new QWidget(files_);
             auto* line = new QHBoxLayout(content);
             line->setContentsMargins(6, 1, 6, 1);
             auto* filename = new QLabel(file.fileName(), content);
             filename->setToolTip(file.absoluteFilePath());
-            filename->setMinimumWidth(180);
+            filename->setMinimumWidth(0);
+            filename->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
             line->addWidget(filename, 1);
             auto* bar = new QProgressBar(content);
             bar->setRange(0, 100);
@@ -500,7 +511,7 @@ void MainWindow::prepare(bool start) {
         return;
     }
     QStringList sources;
-    for (int i = 0; i < files_->count(); ++i) sources << files_->item(i)->text();
+    for (int i = 0; i < files_->count(); ++i) sources << files_->item(i)->data(Qt::UserRole + 1).toString();
     if (sources.isEmpty()) return;
     preparedStart_ = start;
     preparationPending_ = true;
@@ -529,7 +540,7 @@ QList<ConversionJob> MainWindow::plannedJobs(const QString& dir, QStringList& er
     }
     QSet<QString> reserved;
     for(int i=0;i<files_->count();++i) {
-        const auto source=files_->item(i)->text();
+        const auto source=files_->item(i)->data(Qt::UserRole + 1).toString();
         const auto scan = scanner_.result(source);
         if (!scan.error.isEmpty() || !scan.hasAudio) {
             errors << QFileInfo(source).fileName() + QStringLiteral(": Keine konvertierbare Audiospur gefunden.");
