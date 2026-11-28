@@ -16,6 +16,7 @@ public:
         lamexp::core::Tags tags;
         bool attachedCover = false;
         bool hasAudio = false;
+        qint64 durationUs = 0;
         QString error;
     };
     explicit MetadataScanner(QObject* parent = nullptr);
