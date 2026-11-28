@@ -15,6 +15,10 @@ struct ConversionJob {
     lamexp::core::PipelinePlan plan;
     QString ffmpegExecutable;
     QString lameExecutable;
+    qint64 sourceDurationUs = 0;
+    QString expectedCodec;
+    int expectedChannels = 0;
+    int expectedSampleRate = 0;
 };
 
 class JobManager final : public QObject {
@@ -30,12 +34,17 @@ signals:
     void jobStarted(QString source);
     void jobFinished(QString source, QString destination, bool success, QString detail);
     void queueChanged(int pending, int running);
+    void jobProgress(QString source, int percent); // -1 when source duration unavailable
 private:
     struct ActiveJob {
         ConversionJob job;
         std::unique_ptr<QTemporaryDir> temporary;
         QString stagedOutput;
         QString encodedPath;
+        QProcess* validator = nullptr;
+        QByteArray validationOutput;
+        QByteArray progressBuffer;
+        int percent = -1;
         int step = 0;
         bool cancelled = false;
         QProcess* decoder = nullptr;
@@ -49,6 +58,8 @@ private:
     void pump();
     void startStep(QProcess* process);
     void completeStreamPair(QProcess* encoder);
+    void startValidation(QProcess* encoder);
+    void consumeProgress(QProcess* encoder, const QByteArray& chunk);
     void finish(QProcess* process, bool success, const QString& detail);
     int concurrency_ = 1;
     QQueue<ConversionJob> waiting_;
