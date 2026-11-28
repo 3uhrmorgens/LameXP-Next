@@ -32,6 +32,12 @@ if(NOT LAMEXP_CORE_ONLY)
     target_include_directories(OutputValidationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(OutputValidationTests PRIVATE Qt6::Core)
     add_test(NAME OutputValidationTests COMMAND OutputValidationTests)
+    add_executable(QueueControlTests tests/QueueControlTests.cpp
+      src/JobManager.cpp src/JobManager.h
+      src/OutputValidation.cpp src/OutputValidation.h)
+    target_include_directories(QueueControlTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(QueueControlTests PRIVATE Qt6::Core LameXPCore)
+    add_test(NAME QueueControlTests COMMAND QueueControlTests)
   endif()
   install(TARGETS LameXPNext RUNTIME DESTINATION bin)
 endif()
