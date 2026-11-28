@@ -6,6 +6,7 @@
 #include <QJsonParseError>
 #include <QSet>
 #include <QTimer>
+#include <cmath>
 
 namespace {
 QString key(const QString& path) { return QFileInfo(path).absoluteFilePath(); }
@@ -40,6 +41,12 @@ MetadataScanner::Result parse(const QByteArray& bytes, QString error) {
     }
     const auto obj = doc.object();
     data.tags = parseTags(obj);
+    bool durationOk = false;
+    const double durationSeconds = obj.value(QStringLiteral("format")).toObject()
+        .value(QStringLiteral("duration")).toString().toDouble(&durationOk);
+    if (durationOk && std::isfinite(durationSeconds) && durationSeconds > 0.0 &&
+        durationSeconds < 86400.0 * 365.0)
+        data.durationUs = qint64(durationSeconds * 1000000.0);
     for (const auto stream : obj.value(QStringLiteral("streams")).toArray()) {
         if (stream.toObject().value(QStringLiteral("codec_type")).toString() == QStringLiteral("audio")) {
             data.hasAudio = true;
@@ -134,7 +141,7 @@ void MetadataScanner::next() {
     });
     proc->setProgram(probe_);
     proc->setArguments({QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-show_entries"),
-        QStringLiteral("format_tags:stream=index,codec_type:stream_tags:stream_disposition"),
+        QStringLiteral("format=duration:format_tags:stream=index,codec_type:stream_tags:stream_disposition"),
         QStringLiteral("-of"), QStringLiteral("json"), source});
     proc->start();
     timer->start(10000);
