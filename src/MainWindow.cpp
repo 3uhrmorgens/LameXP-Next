@@ -45,8 +45,11 @@
 #include <QUrl>
 #include <algorithm>
 
-// Used by retry naming and the later batch-planning helper.
-QString foldPath(const QString& path);
+namespace {
+QString foldPath(const QString& path) {
+    return QDir::cleanPath(QFileInfo(path).absoluteFilePath()).toCaseFolded();
+}
+}
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.13"));
@@ -626,9 +629,6 @@ void MainWindow::dropEvent(QDropEvent* event) {
         if (url.isLocalFile()) paths << url.toLocalFile();
     addInputPaths(paths);
     event->acceptProposedAction();
-}
-namespace {
-QString foldPath(const QString& path) {return QDir::cleanPath(QFileInfo(path).absoluteFilePath()).toCaseFolded();}
 }
 QString MainWindow::ffprobePath() const {
     return QDir(QFileInfo(executable_->text().trimmed()).absolutePath()).filePath(QStringLiteral("ffprobe.exe"));
