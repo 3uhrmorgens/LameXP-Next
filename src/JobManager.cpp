@@ -121,8 +121,34 @@ void JobManager::pump() {
             if (!staged.isFile() || staged.size() == 0) {
                 finish(proc, false, QStringLiteral("Keine gültige Ausgabedatei erzeugt.")); return;
             }
-            // QFile::rename fails when destination already exists; no deliberate replacement.
-            if (QFileInfo::exists(active->job.destination) || !QFile::rename(active->stagedOutput, active->job.destination)) {
+            // Output might have been created after queue planning. Retry suffixes without
+            // overwriting the original, any queued target or an active target.
+            const QString basePath = active->job.destination;
+            const QFileInfo baseFile(basePath);
+            const QString stem = baseFile.completeBaseName();
+            const QString ext = baseFile.suffix();
+            bool renamed = false;
+            for (int suffix = 1; suffix <= 10000 && !renamed; ++suffix) {
+                const QString candidate = suffix == 1 ? basePath :
+                    baseFile.dir().filePath(stem + QStringLiteral(" (%1).").arg(suffix) + ext);
+                if (QFileInfo::exists(candidate) || norm(candidate) == norm(active->job.source))
+                    continue;
+                bool reserved = false;
+                for (const auto& pending : waiting_)
+                    if (norm(pending.destination) == norm(candidate)) { reserved = true; break; }
+                for (auto it = running_.cbegin(); it != running_.cend() && !reserved; ++it)
+                    if (it.key() != proc && norm(it.value()->job.destination) == norm(candidate)) reserved = true;
+                if (reserved) continue;
+                // QFile::rename does not deliberately overwrite an existing destination.
+                if (QFile::rename(active->stagedOutput, candidate)) {
+                    active->job.destination = candidate;
+                    renamed = true;
+                } else if (!QFileInfo::exists(candidate)) {
+                    // An I/O error (rather than a concurrent target) cannot be repaired by suffixing.
+                    break;
+                }
+            }
+            if (!renamed) {
                 finish(proc, false, QStringLiteral("Ausgabe konnte nicht sicher übernommen werden (Zielkonflikt oder I/O-Fehler)."));
                 return;
             }

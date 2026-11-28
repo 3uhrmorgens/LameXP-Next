@@ -25,6 +25,9 @@
 #include <QDir>
 #include <QMessageBox>
 #include <QStatusBar>
+#include <QColor>
+#include <QApplication>
+#include <QStyle>
 #include <QStandardPaths>
 #include <QThread>
 #include <QDragEnterEvent>
@@ -39,7 +42,7 @@
 #include <algorithm>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
-    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.10"));
+    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.11"));
     resize(1010, 720);
     setAcceptDrops(true);
     auto* base = new QWidget(this);
@@ -289,8 +292,31 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(&manager_, &JobManager::queueChanged, this, [this](int pending, int running) {
         status_->setText(QStringLiteral("Wartend: %1 | Aktiv: %2").arg(pending).arg(running));
     });
-    connect(&manager_, &JobManager::jobFinished, this, [this](const QString& source, const QString&, bool ok, const QString& detail) {
-        statusBar()->showMessage(QFileInfo(source).fileName() + (ok ? QStringLiteral(" abgeschlossen") : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
+    connect(&manager_, &JobManager::jobStarted, this, [this](const QString& source) {
+        for (int i = 0; i < files_->count(); ++i) {
+            auto* item = files_->item(i);
+            if (item->text() != source) continue;
+            item->setToolTip(QStringLiteral("Konvertierung läuft …"));
+            item->setIcon(QApplication::style()->standardIcon(QStyle::SP_BrowserReload));
+            item->setData(Qt::UserRole, QStringLiteral("running"));
+            break;
+        }
+    });
+    connect(&manager_, &JobManager::jobFinished, this, [this](const QString& source, const QString& destination, bool ok, const QString& detail) {
+        for (int i = 0; i < files_->count(); ++i) {
+            auto* item = files_->item(i);
+            if (item->text() != source) continue;
+            item->setData(Qt::UserRole, ok ? QStringLiteral("done") : QStringLiteral("failed"));
+            item->setToolTip(ok
+                ? QStringLiteral("Erfolgreich: %1").arg(destination)
+                : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
+            item->setForeground(ok ? QColor(24, 139, 75) : QColor(188, 57, 57));
+            item->setIcon(QApplication::style()->standardIcon(ok ? QStyle::SP_DialogApplyButton : QStyle::SP_MessageBoxCritical));
+            break;
+        }
+        statusBar()->showMessage(QFileInfo(source).fileName() + (ok
+            ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" abgeschlossen")
+            : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
     });
 }
 void MainWindow::updateParameterSummary() {
@@ -449,11 +475,13 @@ QList<ConversionJob> MainWindow::plannedJobs(const QString& dir, QStringList& er
             stem=QString::fromUtf8(result.stem.c_str(),qsizetype(result.stem.size()));
         }
         QString destination=QDir(QDir(dir).filePath(relativeDir)).filePath(stem+QStringLiteral(".")+codec);
-        if(autoNames_->isChecked() || autoFolders_->isChecked()) {
-            int number=2;
-            while(QFileInfo::exists(destination) || reserved.contains(foldPath(destination)) || foldPath(destination)==foldPath(source)) {
-                destination=QDir(QDir(dir).filePath(relativeDir)).filePath(stem+QStringLiteral(" (%1).").arg(number++)+codec);
-            }
+        // Always avoid existing files, collisions between input/output and batch duplicates.
+        // This applies even when metadata-based naming is disabled.
+        int number=2;
+        const QString targetFolder = QDir(dir).filePath(relativeDir);
+        while(QFileInfo::exists(destination) || reserved.contains(foldPath(destination))
+              || foldPath(destination)==foldPath(source)) {
+            destination=QDir(targetFolder).filePath(stem+QStringLiteral(" (%1).").arg(number++)+codec);
         }
         if(reserved.contains(foldPath(destination))) {
             errors << QFileInfo(source).fileName()+QStringLiteral(": Doppelter Ausgabename"); continue;
