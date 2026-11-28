@@ -340,14 +340,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
             if (item->data(Qt::UserRole + 1).toString() != source) continue;
             item->setData(Qt::UserRole, ok ? QStringLiteral("done") : QStringLiteral("failed"));
             item->setToolTip(ok
-                ? QStringLiteral("Erfolgreich: %1").arg(destination)
+                ? QStringLiteral("Konvertiert und geprüft: %1").arg(destination)
                 : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
             // Status is rendered by the row widget, not by the underlying item.
             if (auto* widget = files_->itemWidget(item)) {
                 if (auto* bar = widget->findChild<QProgressBar*>()) {
                     bar->setRange(0, 100);
                     bar->setValue(ok ? 100 : 0);
-                    bar->setFormat(ok ? QStringLiteral("Fertig ✓") : QStringLiteral("Fehler"));
+                    bar->setFormat(ok ? QStringLiteral("Konvertiert und geprüft ✓") : QStringLiteral("Fehler"));
                 }
                 if (auto* label = widget->findChild<QLabel*>())
                     label->setText(QStringLiteral("%1 %2").arg(ok ? QStringLiteral("✓") : QStringLiteral("✕"),
@@ -361,7 +361,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
             refreshTotalProgress();
         }
         statusBar()->showMessage(QFileInfo(source).fileName() + (ok
-            ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" abgeschlossen")
+            ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" konvertiert und geprüft")
             : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
     });
 }
@@ -446,7 +446,7 @@ void MainWindow::addInputPaths(const QStringList& paths) {
             bar->setRange(0, 100);
             bar->setValue(0);
             bar->setFormat(QStringLiteral("Bereit"));
-            bar->setFixedWidth(170);
+            bar->setFixedWidth(230);
             line->addWidget(bar);
             item->setSizeHint(content->sizeHint());
             files_->setItemWidget(item, content);
