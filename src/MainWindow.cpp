@@ -46,7 +46,7 @@
 #include <algorithm>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
-    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.12"));
+    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.13"));
     resize(1010, 720);
     setAcceptDrops(true);
     auto* base = new QWidget(this);
@@ -279,7 +279,17 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* start = new QPushButton(QStringLiteral("Konvertieren"), base);
     auto* stop = new QPushButton(QStringLiteral("Alle abbrechen"), base);
     status_ = new QLabel(QStringLiteral("Bereit"), base);
-    action->addWidget(start); action->addWidget(stop); action->addWidget(status_, 1); layout->addLayout(action);
+    pauseButton_ = new QPushButton(QStringLiteral("Warteschlange pausieren"), base);
+    pauseButton_->setToolTip(QStringLiteral("Bereits laufende Konvertierungen werden nicht unterbrochen. Nur neue Aufträge warten."));
+    action->addWidget(start); action->addWidget(pauseButton_); action->addWidget(stop);
+    action->addWidget(status_, 1); layout->addLayout(action);
+    auto* queueActions = new QHBoxLayout();
+    auto* retry = new QPushButton(QStringLiteral("Fehlgeschlagene wiederholen"), base);
+    auto* details = new QPushButton(QStringLiteral("Fehlerdetails"), base);
+    auto* removePending = new QPushButton(QStringLiteral("Ausgewählte Wartende entfernen"), base);
+    queueActions->addWidget(retry); queueActions->addWidget(details);
+    queueActions->addWidget(removePending); queueActions->addStretch();
+    layout->addLayout(queueActions);
     totalProgress_ = new QProgressBar(base);
     totalProgress_->setRange(0, 100);
     totalProgress_->setValue(0);
@@ -299,8 +309,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         finishPreparation();
     });
     connect(stop, &QPushButton::clicked, &manager_, &JobManager::cancelAll);
+    connect(pauseButton_, &QPushButton::clicked, this, [this] {
+        manager_.setPaused(!manager_.isPaused());
+    });
+    connect(&manager_, &JobManager::queuePausedChanged, this, [this](bool paused) {
+        pauseButton_->setText(paused ? QStringLiteral("Warteschlange fortsetzen")
+                                     : QStringLiteral("Warteschlange pausieren"));
+    });
+    connect(retry, &QPushButton::clicked, this, &MainWindow::retryFailedSelected);
+    connect(details, &QPushButton::clicked, this, &MainWindow::showSelectedErrorDetails);
+    connect(removePending, &QPushButton::clicked, this, &MainWindow::cancelSelectedPending);
     connect(&manager_, &JobManager::queueChanged, this, [this](int pending, int running) {
-        status_->setText(QStringLiteral("Wartend: %1 | Aktiv: %2").arg(pending).arg(running));
+        status_->setText(QStringLiteral("Wartend: %1 | Aktiv: %2%3")
+            .arg(pending).arg(running)
+            .arg(manager_.isPaused() ? QStringLiteral(" | Pausiert") : QString{}));
     });
     connect(&manager_, &JobManager::jobProgress, this, [this](const QString& source, int percent) {
         progressBySource_[source] = percent;
@@ -338,16 +360,25 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         for (int i = 0; i < files_->count(); ++i) {
             auto* item = files_->item(i);
             if (item->data(Qt::UserRole + 1).toString() != source) continue;
-            item->setData(Qt::UserRole, ok ? QStringLiteral("done") : QStringLiteral("failed"));
+            const bool wasCancelled = detail == QStringLiteral("Abgebrochen.")
+                || detail == QStringLiteral("Vor Start abgebrochen.")
+                || detail == QStringLiteral("Wartender Auftrag entfernt.");
+            item->setData(Qt::UserRole, ok ? QStringLiteral("done")
+                                   : wasCancelled ? QStringLiteral("cancelled") : QStringLiteral("failed"));
+            if (ok) failureDetails_.remove(source);
+            else if (!wasCancelled) failureDetails_.insert(source, detail);
+            else failureDetails_.remove(source);
             item->setToolTip(ok
                 ? QStringLiteral("Konvertiert und geprüft: %1").arg(destination)
-                : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
+                : wasCancelled ? QStringLiteral("Auftrag abgebrochen: %1").arg(detail)
+                    : QStringLiteral("Fehlgeschlagen: %1\nÜber Fehlerdetails lassen sich weitere Informationen anzeigen.").arg(detail));
             // Status is rendered by the row widget, not by the underlying item.
             if (auto* widget = files_->itemWidget(item)) {
                 if (auto* bar = widget->findChild<QProgressBar*>()) {
                     bar->setRange(0, 100);
                     bar->setValue(ok ? 100 : 0);
-                    bar->setFormat(ok ? QStringLiteral("Konvertiert und geprüft ✓") : QStringLiteral("Fehler"));
+                    bar->setFormat(ok ? QStringLiteral("Konvertiert und geprüft ✓")
+                                      : wasCancelled ? QStringLiteral("Abgebrochen") : QStringLiteral("Fehler – Details"));
                 }
                 if (auto* label = widget->findChild<QLabel*>())
                     label->setText(QStringLiteral("%1 %2").arg(ok ? QStringLiteral("✓") : QStringLiteral("✕"),
@@ -356,7 +387,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
             break;
         }
         if (progressBySource_.contains(source)) {
-            progressBySource_[source] = 100;
+            progressBySource_[source] = 100; // completed, including error/cancellation
             ++batchCompleted_;
             refreshTotalProgress();
         }
@@ -364,6 +395,90 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
             ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" konvertiert und geprüft")
             : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
     });
+}
+QStringList MainWindow::selectedSources() const {
+    QStringList sources;
+    for (const auto* item : files_->selectedItems())
+        sources << item->data(Qt::UserRole + 1).toString();
+    return sources;
+}
+void MainWindow::cancelSelectedPending() {
+    const QStringList sources = selectedSources();
+    if (sources.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("Warteschlange"),
+            QStringLiteral("Bitte wähle zuerst eine oder mehrere wartende Dateien aus."));
+        return;
+    }
+    const int count = manager_.cancelPending(sources);
+    statusBar()->showMessage(QStringLiteral("%1 wartende Aufträge entfernt.").arg(count), 6000);
+}
+void MainWindow::showSelectedErrorDetails() {
+    const QStringList sources = selectedSources();
+    QStringList details;
+    for (const auto& source : sources) {
+        if (!failureDetails_.contains(source)) continue;
+        const QString raw = failureDetails_.value(source).trimmed();
+        QString suggestion = QStringLiteral("Prüfe den Quellpfad, den verfügbaren Speicherplatz und den Encoder-Pfad.");
+        if (raw.contains(QStringLiteral("ffprobe"), Qt::CaseInsensitive) ||
+            raw.contains(QStringLiteral("Ausgabeprüfung"), Qt::CaseInsensitive))
+            suggestion = QStringLiteral("Prüfe ffprobe.exe im codecs-Ordner sowie Format und Lesbarkeit der Ausgabe.");
+        else if (raw.contains(QStringLiteral("Permission"), Qt::CaseInsensitive) ||
+                 raw.contains(QStringLiteral("denied"), Qt::CaseInsensitive))
+            suggestion = QStringLiteral("Prüfe Schreibrechte und ob die Datei von einer anderen Anwendung verwendet wird.");
+        details << QStringLiteral("%1\nHinweis: %2\nTechnische Details:\n%3")
+            .arg(QFileInfo(source).fileName(), suggestion, raw.left(4000));
+    }
+    if (details.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("Fehlerdetails"),
+            QStringLiteral("Bitte wähle eine fehlgeschlagene Konvertierung aus."));
+        return;
+    }
+    QMessageBox dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Fehlerdetails"));
+    dialog.setIcon(QMessageBox::Warning);
+    dialog.setText(QStringLiteral("Fehlgeschlagene Konvertierungen: %1").arg(details.size()));
+    dialog.setInformativeText(QStringLiteral("Details und Hinweise lassen sich unten aufklappen."));
+    dialog.setDetailedText(details.join(QStringLiteral("\n\n---\n\n")));
+    dialog.exec();
+}
+void MainWindow::retryFailedSelected() {
+    if (manager_.runningCount() || manager_.pendingCount()) {
+        QMessageBox::information(this, QStringLiteral("Wiederholen"),
+            QStringLiteral("Bitte den aktuellen Stapel abschließen, bevor du fehlgeschlagene Aufträge wiederholst."));
+        return;
+    }
+    const QStringList sources = selectedSources();
+    QList<ConversionJob> retryJobs;
+    for (const auto& source : sources) {
+        if (!failureDetails_.contains(source) || !lastJobs_.contains(source)) continue;
+        retryJobs.append(lastJobs_.value(source));
+    }
+    if (retryJobs.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("Wiederholen"),
+            QStringLiteral("Bitte wähle mindestens eine fehlgeschlagene Datei aus."));
+        return;
+    }
+    progressBySource_.clear();
+    batchTotal_ = retryJobs.size();
+    batchCompleted_ = 0;
+    for (const auto& job : retryJobs) progressBySource_.insert(job.source, 0);
+    refreshTotalProgress();
+    QStringList errors;
+    for (const auto& job : retryJobs) {
+        // Reuse the original pipeline and settings. Avoid any previously completed
+        // target; a failed job never replaces a finished output.
+        QString error;
+        if (!manager_.enqueue(job, &error)) {
+            errors << QFileInfo(job.source).fileName() + QStringLiteral(": ") + error;
+            progressBySource_[job.source] = 100;
+            ++batchCompleted_;
+        } else {
+            failureDetails_.remove(job.source);
+        }
+    }
+    refreshTotalProgress();
+    if (!errors.isEmpty())
+        QMessageBox::warning(this, QStringLiteral("Wiederholung nicht gestartet"), errors.join(QStringLiteral("\n")));
 }
 void MainWindow::refreshTotalProgress() {
     if (batchTotal_ <= 0) {
@@ -638,6 +753,25 @@ void MainWindow::startJobs() {
     batchTotal_ = jobs.size();
     batchCompleted_ = 0;
     progressBySource_.clear();
+    lastJobs_.clear();
+    failureDetails_.clear();
+    for (const auto& job : jobs) {
+        lastJobs_.insert(job.source, job);
+        for (int i = 0; i < files_->count(); ++i) {
+            auto* item = files_->item(i);
+            if (item->data(Qt::UserRole + 1).toString() != job.source) continue;
+            item->setData(Qt::UserRole, QStringLiteral("pending"));
+            if (auto* widget = files_->itemWidget(item)) {
+                if (auto* bar = widget->findChild<QProgressBar*>()) {
+                    bar->setRange(0, 100); bar->setValue(0);
+                    bar->setFormat(QStringLiteral("Wartend"));
+                }
+                if (auto* label = widget->findChild<QLabel*>())
+                    label->setText(QFileInfo(job.source).fileName());
+            }
+            break;
+        }
+    }
     for (const auto& job : jobs) progressBySource_.insert(job.source, 0);
     refreshTotalProgress();
     manager_.setConcurrency(workers_->value());
