@@ -2,6 +2,16 @@
 
 Alle Versionen vor der ersten stabilen Veröffentlichung sind **Entwicklungs- und Teststände**. Änderungen werden erst nach erfolgreichem Build und – soweit relevant – Praxistest als bestätigt beschrieben.
 
+## v0.13 – Warteschlangensteuerung und Fehlerbehandlung (in `main` übernommen)
+
+- Warteschlange pausieren und fortsetzen, ohne bereits gestartete Encoder- und FFprobe-Prozesse zu unterbrechen.
+- Markierte wartende Aufträge gezielt entfernen; andere wartende und laufende Aufträge bleiben erhalten.
+- Fehlerdetails mit technischen Informationen und verständlichen Prüfungshinweisen.
+- Fehlgeschlagene Konvertierungen mit unveränderten Encoder-Einstellungen wiederholen; vorhandene Ausgabedateien werden durch konfliktfreie Namensvergabe geschützt.
+- Regressionstest `QueueControlTests` und erfolgreiche Windows-/Linux-CI für den integrierten v0.13-Stand.
+- Windows-Praxistest bestätigt: Pause/Fortsetzen, laufende Konvertierungen beenden, selektives Entfernen, absichtlich fehlende WAV-Datei mit Fehlerdetails und erfolgreiche Wiederholung nach Rückumbenennung.
+- [Pull Request #9](https://github.com/3uhrmorgens/LameXP-Next/pull/9) erfolgreich in `main` übernommen.
+
 ## v0.12 – Fortschrittsanzeige und Ausgabevalidierung (in `main` übernommen)
 
 - Datei- und Stapelfortschritt anhand FFmpeg-Fortschrittsinformationen und von FFprobe ermittelter Quelldauer; unbestimmte Anzeige ohne verlässliche Dauer.
@@ -10,7 +20,7 @@ Alle Versionen vor der ersten stabilen Veröffentlichung sind **Entwicklungs- un
 - Einfach entpackbares GitHub-Actions-Artefakt ohne verschachtelte ZIP-Datei ([PR #6](https://github.com/3uhrmorgens/LameXP-Next/pull/6)).
 - Windows-Praxistest: Dateidarstellung, Fortschrittsanzeige und ZIP-Struktur korrekt; sechs MP3-Dateien erfolgreich abgeschlossen und abspielbar.
 - Zusammengeführter Build aus ZIP-Fix und v0.12-Funktionen erfolgreich in Windows/Linux CI; [PR #7](https://github.com/3uhrmorgens/LameXP-Next/pull/7) in `main` übernommen.
-- Gezielter Test einer absichtlich defekten Ausgabe und dauerhaft lesbarer Validierungsstatus folgen als Ergänzung.
+- Dauerhaft lesbare Anzeige »Konvertiert und geprüft ✓« sowie negative FFprobe-Regressionstests mit [PR #8](https://github.com/3uhrmorgens/LameXP-Next/pull/8) ergänzt und im Windows-Praxistest bestätigt. Ein vollständiger End-to-End-Test mit absichtlich zerstörter temporärer Ausgabe steht weiterhin aus.
 
 ## v0.11 – Sichere Dateikonflikte und Statusanzeige (in `main` übernommen)
 
