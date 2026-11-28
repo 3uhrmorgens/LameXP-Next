@@ -11,6 +11,7 @@ class QLabel;
 class QLineEdit;
 class QCheckBox;
 class QTableWidget;
+class QProgressBar;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -46,6 +47,11 @@ private:
     QLineEdit* executable_ = nullptr;
     QCheckBox* nativeLame_ = nullptr;
     QLabel* status_ = nullptr;
+    QProgressBar* totalProgress_ = nullptr;
+    QHash<QString, int> progressBySource_;
+    int batchTotal_ = 0;
+    int batchCompleted_ = 0;
+    void refreshTotalProgress();
     QLineEdit* namePattern_ = nullptr;
     QCheckBox* autoNames_ = nullptr;
     QCheckBox* autoFolders_ = nullptr;
