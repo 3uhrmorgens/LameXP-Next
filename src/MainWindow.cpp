@@ -42,7 +42,7 @@
 #include <algorithm>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
-    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.10"));
+    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.11"));
     resize(1010, 720);
     setAcceptDrops(true);
     auto* base = new QWidget(this);
