@@ -29,6 +29,7 @@
 #include <QApplication>
 #include <QStyle>
 #include <QProgressBar>
+#include <QSize>
 #include <QHash>
 #include <QStandardPaths>
 #include <QThread>
@@ -305,6 +306,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         for (int i = 0; i < files_->count(); ++i) {
             auto* item = files_->item(i);
             if (item->text() != source) continue;
+            auto* bar = files_->itemWidget(item) ? files_->itemWidget(item)->findChild<QProgressBar*>() : nullptr;
+            if (bar) {
+                if (percent < 0) { bar->setRange(0, 0); bar->setFormat(QStringLiteral("Läuft …")); }
+                else { bar->setRange(0, 100); bar->setValue(percent);
+                    bar->setFormat(percent >= 98 ? QStringLiteral("Prüfung …") : QStringLiteral("%p%")); }
+            }
             item->setToolTip(percent < 0
                 ? QStringLiteral("Konvertierung läuft – Quelldauer unbekannt")
                 : percent >= 98
@@ -334,6 +341,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
                 : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
             item->setForeground(ok ? QColor(24, 139, 75) : QColor(188, 57, 57));
             item->setIcon(QApplication::style()->standardIcon(ok ? QStyle::SP_DialogApplyButton : QStyle::SP_MessageBoxCritical));
+            if (auto* widget = files_->itemWidget(item)) {
+                if (auto* bar = widget->findChild<QProgressBar*>()) {
+                    bar->setRange(0, 100);
+                    bar->setValue(ok ? 100 : 0);
+                    bar->setFormat(ok ? QStringLiteral("Fertig ✓") : QStringLiteral("Fehler"));
+                }
+                if (auto* label = widget->findChild<QLabel*>())
+                    label->setText(QStringLiteral("%1 %2").arg(ok ? QStringLiteral("✓") : QStringLiteral("✕"),
+                                                             QFileInfo(source).fileName()));
+            }
             break;
         }
         if (progressBySource_.contains(source)) {
@@ -405,8 +422,24 @@ void MainWindow::addInputPaths(const QStringList& paths) {
     for (const auto& path : paths) {
         const QFileInfo file(path);
         if (!file.isFile() || !file.isReadable()) { ++rejected; continue; }
-        if (files_->findItems(file.absoluteFilePath(), Qt::MatchExactly).isEmpty())
-            files_->addItem(file.absoluteFilePath());
+        if (files_->findItems(file.absoluteFilePath(), Qt::MatchExactly).isEmpty()) {
+            auto* item = new QListWidgetItem(file.absoluteFilePath(), files_);
+            auto* content = new QWidget(files_);
+            auto* line = new QHBoxLayout(content);
+            line->setContentsMargins(6, 1, 6, 1);
+            auto* filename = new QLabel(file.fileName(), content);
+            filename->setToolTip(file.absoluteFilePath());
+            filename->setMinimumWidth(180);
+            line->addWidget(filename, 1);
+            auto* bar = new QProgressBar(content);
+            bar->setRange(0, 100);
+            bar->setValue(0);
+            bar->setFormat(QStringLiteral("Bereit"));
+            bar->setFixedWidth(170);
+            line->addWidget(bar);
+            item->setSizeHint(content->sizeHint());
+            files_->setItemWidget(item, content);
+        }
     }
     if (rejected) QMessageBox::information(this, QStringLiteral("Dateien übersprungen"),
         QStringLiteral("%1 Einträge sind keine lesbaren Dateien.").arg(rejected));
