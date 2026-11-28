@@ -76,10 +76,10 @@ jobs:
           Stop-Process -Id $p.Id -Force
       - name: Build portable ZIP
         shell: pwsh
-        run: Compress-Archive -Path dist/* -DestinationPath LameXPNext-0.11-win-x64-portable.zip -Force
+        run: Compress-Archive -Path dist/* -DestinationPath LameXPNext-0.12-win-x64-portable.zip -Force
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LameXPNext-0.11-win-x64-portable
-          path: LameXPNext-0.11-win-x64-portable.zip
+          name: LameXPNext-0.12-win-x64-portable
+          path: LameXPNext-0.12-win-x64-portable.zip
           if-no-files-found: error
