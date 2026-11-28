@@ -35,6 +35,28 @@ JobManager::JobManager(QObject* parent) : QObject(parent) {
 void JobManager::setConcurrency(int n) { concurrency_ = std::clamp(n, 1, 32); pump(); }
 int JobManager::pendingCount() const { return waiting_.size(); }
 int JobManager::runningCount() const { return running_.size(); }
+bool JobManager::isPaused() const { return paused_; }
+void JobManager::setPaused(bool paused) {
+    if (paused_ == paused) return;
+    paused_ = paused;
+    emit queuePausedChanged(paused_);
+    if (!paused_) pump();
+}
+int JobManager::cancelPending(const QStringList& sources) {
+    if (sources.isEmpty()) return 0;
+    QQueue<ConversionJob> keep;
+    QList<ConversionJob> cancelled;
+    while (!waiting_.isEmpty()) {
+        ConversionJob job = waiting_.dequeue();
+        if (sources.contains(job.source)) cancelled.append(std::move(job));
+        else keep.enqueue(std::move(job));
+    }
+    waiting_ = std::move(keep);
+    for (const auto& job : cancelled)
+        emit jobFinished(job.source, job.destination, false, QStringLiteral("Wartender Auftrag entfernt."));
+    emit queueChanged(waiting_.size(), running_.size());
+    return cancelled.size();
+}
 bool JobManager::enqueue(ConversionJob job, QString* error) {
     auto fail = [&](const QString& msg) { if (error) *error = msg; return false; };
     const QFileInfo in(job.source), out(job.destination);
@@ -72,7 +94,7 @@ void JobManager::cancelAll() {
     cancelling_ = false;
 }
 void JobManager::pump() {
-    while (!cancelling_ && running_.size() < concurrency_ && !waiting_.isEmpty()) {
+    while (!cancelling_ && !paused_ && running_.size() < concurrency_ && !waiting_.isEmpty()) {
         auto job = waiting_.dequeue();
         auto active = std::make_shared<ActiveJob>();
         active->job = std::move(job);
