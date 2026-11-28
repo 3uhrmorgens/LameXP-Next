@@ -2,6 +2,16 @@
 
 Alle Versionen vor der ersten stabilen Veröffentlichung sind **Entwicklungs- und Teststände**. Änderungen werden erst nach erfolgreichem Build und – soweit relevant – Praxistest als bestätigt beschrieben.
 
+## v0.12 – Fortschrittsanzeige und Ausgabevalidierung (in `main` übernommen)
+
+- Datei- und Stapelfortschritt anhand FFmpeg-Fortschrittsinformationen und von FFprobe ermittelter Quelldauer; unbestimmte Anzeige ohne verlässliche Dauer.
+- Asynchrone Prüfung temporärer Ausgabedateien mit FFprobe auf Audiospur, Codec, Kanäle und Samplerate vor dem endgültigen Speichern.
+- Darstellungsfehler durch überlagerte Pfadtexte in der Dateiliste behoben.
+- Einfach entpackbares GitHub-Actions-Artefakt ohne verschachtelte ZIP-Datei ([PR #6](https://github.com/3uhrmorgens/LameXP-Next/pull/6)).
+- Windows-Praxistest: Dateidarstellung, Fortschrittsanzeige und ZIP-Struktur korrekt; sechs MP3-Dateien erfolgreich abgeschlossen und abspielbar.
+- Zusammengeführter Build aus ZIP-Fix und v0.12-Funktionen erfolgreich in Windows/Linux CI; [PR #7](https://github.com/3uhrmorgens/LameXP-Next/pull/7) in `main` übernommen.
+- Gezielter Test einer absichtlich defekten Ausgabe und dauerhaft lesbarer Validierungsstatus folgen als Ergänzung.
+
 ## v0.11 – Sichere Dateikonflikte und Statusanzeige (in `main` übernommen)
 
 - Automatische Namensvergabe `Datei (2).mp3`, `Datei (3).mp3` usw. bei Konflikten; auch ohne Metadaten-basierte Benennung.
