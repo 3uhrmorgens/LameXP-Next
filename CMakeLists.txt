@@ -17,6 +17,7 @@ if(NOT LAMEXP_CORE_ONLY)
   src/main.cpp
   src/MainWindow.cpp src/MainWindow.h
   src/JobManager.cpp src/JobManager.h
+  src/OutputValidation.cpp src/OutputValidation.h
   src/MetadataScanner.cpp src/MetadataScanner.h
 )
   target_link_libraries(LameXPNext PRIVATE Qt6::Core Qt6::Widgets LameXPCore)
@@ -24,6 +25,12 @@ if(NOT LAMEXP_CORE_ONLY)
     target_compile_options(LameXPNext PRIVATE /W4 /permissive- /utf-8)
   else()
     target_compile_options(LameXPNext PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+  if(BUILD_TESTING)
+    add_executable(OutputValidationTests tests/OutputValidationTests.cpp
+      src/OutputValidation.cpp src/OutputValidation.h)
+    target_link_libraries(OutputValidationTests PRIVATE Qt6::Core)
+    add_test(NAME OutputValidationTests COMMAND OutputValidationTests)
   endif()
   install(TARGETS LameXPNext RUNTIME DESTINATION bin)
 endif()
