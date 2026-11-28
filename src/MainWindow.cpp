@@ -449,11 +449,13 @@ QList<ConversionJob> MainWindow::plannedJobs(const QString& dir, QStringList& er
             stem=QString::fromUtf8(result.stem.c_str(),qsizetype(result.stem.size()));
         }
         QString destination=QDir(QDir(dir).filePath(relativeDir)).filePath(stem+QStringLiteral(".")+codec);
-        if(autoNames_->isChecked() || autoFolders_->isChecked()) {
-            int number=2;
-            while(QFileInfo::exists(destination) || reserved.contains(foldPath(destination)) || foldPath(destination)==foldPath(source)) {
-                destination=QDir(QDir(dir).filePath(relativeDir)).filePath(stem+QStringLiteral(" (%1).").arg(number++)+codec);
-            }
+        // Always avoid existing files, collisions between input/output and batch duplicates.
+        // This applies even when metadata-based naming is disabled.
+        int number=2;
+        const QString targetFolder = QDir(dir).filePath(relativeDir);
+        while(QFileInfo::exists(destination) || reserved.contains(foldPath(destination))
+              || foldPath(destination)==foldPath(source)) {
+            destination=QDir(targetFolder).filePath(stem+QStringLiteral(" (%1).").arg(number++)+codec);
         }
         if(reserved.contains(foldPath(destination))) {
             errors << QFileInfo(source).fileName()+QStringLiteral(": Doppelter Ausgabename"); continue;
