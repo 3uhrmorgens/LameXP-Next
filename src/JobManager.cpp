@@ -246,7 +246,7 @@ void JobManager::startStep(QProcess* proc) {
     proc->setProgram(step.executable == lamexp::core::Backend::NativeLame ? active->job.lameExecutable : active->job.ffmpegExecutable);
     auto stepArgs = substitute(step.args, active->job.source, active->encodedPath, active->stagedOutput);
     if (step.executable == lamexp::core::Backend::FFmpeg)
-        stepArgs.prepend({QStringLiteral("-progress"), QStringLiteral("pipe:2")});
+        stepArgs = QStringList{QStringLiteral("-progress"), QStringLiteral("pipe:2")} + stepArgs;
     proc->setArguments(stepArgs);
     // The first two stages are connected by a kernel-managed pipe, not a WAV file.
     if (active->step == 0 && active->job.plan.steps.size() >= 2 &&
@@ -261,7 +261,7 @@ void JobManager::startStep(QProcess* proc) {
         proc->setArguments(substitute(encode.args, active->job.source, active->encodedPath, active->stagedOutput));
         decoder->setProgram(active->job.ffmpegExecutable);
         auto decodeArgs = substitute(step.args, active->job.source, active->encodedPath, active->stagedOutput);
-        decodeArgs.prepend({QStringLiteral("-progress"), QStringLiteral("pipe:2")});
+        decodeArgs = QStringList{QStringLiteral("-progress"), QStringLiteral("pipe:2")} + decodeArgs;
         decoder->setArguments(decodeArgs);
         decoder->setProcessChannelMode(QProcess::SeparateChannels);
         decoder->setStandardOutputProcess(proc);
