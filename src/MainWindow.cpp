@@ -28,6 +28,8 @@
 #include <QColor>
 #include <QApplication>
 #include <QStyle>
+#include <QProgressBar>
+#include <QHash>
 #include <QStandardPaths>
 #include <QThread>
 #include <QDragEnterEvent>
@@ -42,7 +44,7 @@
 #include <algorithm>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
-    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.11"));
+    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.12"));
     resize(1010, 720);
     setAcceptDrops(true);
     auto* base = new QWidget(this);
@@ -276,6 +278,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* stop = new QPushButton(QStringLiteral("Alle abbrechen"), base);
     status_ = new QLabel(QStringLiteral("Bereit"), base);
     action->addWidget(start); action->addWidget(stop); action->addWidget(status_, 1); layout->addLayout(action);
+    totalProgress_ = new QProgressBar(base);
+    totalProgress_->setRange(0, 100);
+    totalProgress_->setValue(0);
+    totalProgress_->setFormat(QStringLiteral("Gesamtfortschritt: %p%"));
+    totalProgress_->setToolTip(QStringLiteral("Mittelwert über die Dateien; ohne bekannte Audiodauer erscheint die Aktivität ohne Prozentwert."));
+    layout->addWidget(totalProgress_);
     setCentralWidget(base);
     connect(add, &QPushButton::clicked, this, &MainWindow::addFiles);
     connect(clear, &QPushButton::clicked, files_, &QListWidget::clear);
@@ -291,6 +299,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(stop, &QPushButton::clicked, &manager_, &JobManager::cancelAll);
     connect(&manager_, &JobManager::queueChanged, this, [this](int pending, int running) {
         status_->setText(QStringLiteral("Wartend: %1 | Aktiv: %2").arg(pending).arg(running));
+    });
+    connect(&manager_, &JobManager::jobProgress, this, [this](const QString& source, int percent) {
+        progressBySource_[source] = percent;
+        for (int i = 0; i < files_->count(); ++i) {
+            auto* item = files_->item(i);
+            if (item->text() != source) continue;
+            item->setToolTip(percent < 0
+                ? QStringLiteral("Konvertierung läuft – Quelldauer unbekannt")
+                : percent >= 98
+                    ? QStringLiteral("Konvertierung abgeschlossen – Ausgabe wird geprüft")
+                    : QStringLiteral("Konvertierung: %1 %").arg(percent));
+            break;
+        }
+        refreshTotalProgress();
     });
     connect(&manager_, &JobManager::jobStarted, this, [this](const QString& source) {
         for (int i = 0; i < files_->count(); ++i) {
@@ -314,10 +336,36 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
             item->setIcon(QApplication::style()->standardIcon(ok ? QStyle::SP_DialogApplyButton : QStyle::SP_MessageBoxCritical));
             break;
         }
+        if (progressBySource_.contains(source)) {
+            progressBySource_[source] = 100;
+            ++batchCompleted_;
+            refreshTotalProgress();
+        }
         statusBar()->showMessage(QFileInfo(source).fileName() + (ok
             ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" abgeschlossen")
             : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
     });
+}
+void MainWindow::refreshTotalProgress() {
+    if (batchTotal_ <= 0) {
+        totalProgress_->setRange(0, 100);
+        totalProgress_->setValue(0);
+        return;
+    }
+    int sum = 0;
+    bool unknownActive = false;
+    for (auto it = progressBySource_.cbegin(); it != progressBySource_.cend(); ++it) {
+        if (it.value() < 0) unknownActive = true;
+        else sum += it.value();
+    }
+    if (unknownActive) {
+        totalProgress_->setRange(0, 0); // busy/indeterminate rather than invented progress
+        totalProgress_->setFormat(QStringLiteral("Verarbeite Dateien ohne bekannte Dauer …"));
+    } else {
+        totalProgress_->setRange(0, 100);
+        totalProgress_->setValue(qBound(0, sum / batchTotal_, 100));
+        totalProgress_->setFormat(QStringLiteral("Gesamtfortschritt: %p%"));
+    }
 }
 void MainWindow::updateParameterSummary() {
     const QString format = format_->currentData().toString();
@@ -505,7 +553,12 @@ QList<ConversionJob> MainWindow::plannedJobs(const QString& dir, QStringList& er
         else if(codec==QStringLiteral("opus")) options.format=lamexp::core::OutputFormat::Opus;
         else options.format=lamexp::core::OutputFormat::MP3;
         const auto plan=lamexp::core::planPipeline(options);
-        jobs.append({source,destination,plan,executable,lamePath});
+        const int channels = options.outputChannels;
+        const int sampleRate = options.format == lamexp::core::OutputFormat::Opus ? 48000 : options.sampleRateHz;
+        jobs.append({source,destination,plan,executable,lamePath,
+            scan.durationUs, codec == QStringLiteral("mp3") ? QStringLiteral("mp3") :
+                codec == QStringLiteral("flac") ? QStringLiteral("flac") : QStringLiteral("opus"),
+            channels, sampleRate});
     }
     return jobs;
 }
@@ -531,9 +584,19 @@ void MainWindow::startJobs() {
     if(useLame && !QFileInfo(lamePath).isExecutable()) {
         QMessageBox::warning(this,QStringLiteral("LAME fehlt"),QStringLiteral("lame.exe muss neben ffmpeg.exe liegen.")); return;
     }
-    manager_.setConcurrency(workers_->value());
     QStringList errors;
     auto jobs=plannedJobs(dir,errors);
+    if (manager_.pendingCount() > 0 || manager_.runningCount() > 0) {
+        QMessageBox::information(this, QStringLiteral("Konvertierung läuft"),
+            QStringLiteral("Bitte den aktuellen Stapel abschließen, bevor ein neuer gestartet wird."));
+        return;
+    }
+    batchTotal_ = jobs.size();
+    batchCompleted_ = 0;
+    progressBySource_.clear();
+    for (const auto& job : jobs) progressBySource_.insert(job.source, 0);
+    refreshTotalProgress();
+    manager_.setConcurrency(workers_->value());
     for(auto& job:jobs) {
         QString error;
         auto source=job.source;
