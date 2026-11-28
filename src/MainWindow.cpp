@@ -25,6 +25,7 @@
 #include <QDir>
 #include <QMessageBox>
 #include <QStatusBar>
+#include <QColor>
 #include <QStandardPaths>
 #include <QThread>
 #include <QDragEnterEvent>
@@ -289,8 +290,29 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(&manager_, &JobManager::queueChanged, this, [this](int pending, int running) {
         status_->setText(QStringLiteral("Wartend: %1 | Aktiv: %2").arg(pending).arg(running));
     });
-    connect(&manager_, &JobManager::jobFinished, this, [this](const QString& source, const QString&, bool ok, const QString& detail) {
-        statusBar()->showMessage(QFileInfo(source).fileName() + (ok ? QStringLiteral(" abgeschlossen") : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
+    connect(&manager_, &JobManager::jobStarted, this, [this](const QString& source) {
+        for (int i = 0; i < files_->count(); ++i) {
+            auto* item = files_->item(i);
+            if (item->text() != source) continue;
+            item->setToolTip(QStringLiteral("Konvertierung läuft …"));
+            item->setData(Qt::UserRole, QStringLiteral("running"));
+            break;
+        }
+    });
+    connect(&manager_, &JobManager::jobFinished, this, [this](const QString& source, const QString& destination, bool ok, const QString& detail) {
+        for (int i = 0; i < files_->count(); ++i) {
+            auto* item = files_->item(i);
+            if (item->text() != source) continue;
+            item->setData(Qt::UserRole, ok ? QStringLiteral("done") : QStringLiteral("failed"));
+            item->setToolTip(ok
+                ? QStringLiteral("Erfolgreich: %1").arg(destination)
+                : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
+            item->setForeground(ok ? QColor(24, 139, 75) : QColor(188, 57, 57));
+            break;
+        }
+        statusBar()->showMessage(QFileInfo(source).fileName() + (ok
+            ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" abgeschlossen")
+            : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
     });
 }
 void MainWindow::updateParameterSummary() {
