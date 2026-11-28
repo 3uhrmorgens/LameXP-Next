@@ -2,6 +2,15 @@
 
 Alle Versionen vor der ersten stabilen Veröffentlichung sind **Entwicklungs- und Teststände**. Änderungen werden erst nach erfolgreichem Build und – soweit relevant – Praxistest als bestätigt beschrieben.
 
+## v0.11 – Sichere Dateikonflikte und Statusanzeige (in `main` übernommen)
+
+- Automatische Namensvergabe `Datei (2).mp3`, `Datei (3).mp3` usw. bei Konflikten; auch ohne Metadaten-basierte Benennung.
+- Erneute Zielkonflikt-Prüfung vor dem endgültigen Speichern, unter Berücksichtigung wartender und laufender Konvertierungen.
+- Dezente Dateistatus-Symbole sowie Hinweise auf Erfolg, Fehler und tatsächlich verwendeten Ausgabepfad.
+- Windows-Praxistest bestätigt: bestehende Ziele bleiben erhalten, gleichnamige Quelldateien werden verarbeitet, Statusanzeige funktioniert.
+- Windows- und Linux-CI des Entwicklungsstands erfolgreich; [Pull Request #4](https://github.com/3uhrmorgens/LameXP-Next/pull/4) in `main` zusammengeführt.
+- Offen für kommende Versionen: vollständige FFprobe-Prüfung der Stagedatei und echte Fortschrittswerte.
+
 ## v0.10 – Erweiterte Encoder-Steuerung (in `main` übernommen)
 
 - MP3-VBR/ABR/CBR-Modus mit auswählbarer Bitrate bzw. Qualitätsstufe.
