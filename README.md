@@ -2,11 +2,11 @@
 
 **Portabler Audio-Konverter für Windows 10/11 (x64) – Entwicklungsprojekt auf Basis von C++20 und Qt 6.**
 
-> **Aktueller Stand: v0.11 (Testversion).** Ein Windows-x64-Build und erste Konvertierungen wurden erfolgreich getestet. Die Anwendung ist noch keine abschließend getestete oder als offizielles Release freigegebene Version.
+> **Aktueller Stand: v0.12 (Testversion).** Ein Windows-x64-Build und erste Konvertierungen wurden erfolgreich getestet. Die Anwendung ist noch keine abschließend getestete oder als offizielles Release freigegebene Version.
 
 LameXP Next ist ein Modernisierungs- und Fork-Projekt, das sich am ursprünglichen [LameXP Release_421](https://sourceforge.net/p/lamexp/code/ci/Release_421/tree/) orientiert. Der Originalquellcode und MUtilities wurden noch **nicht vollständig portiert**. LameXP Next befindet sich daher weiterhin in Entwicklung.
 
-## Funktionen (v0.11)
+## Funktionen (v0.12)
 
 - Konvertierung zwischen mehreren Audioformaten, derzeit insbesondere **WAV, FLAC, MP3 und Opus**
 - **Portables Windows-x64-Paket** mit Qt-Laufzeitkomponenten und FFmpeg/FFprobe
@@ -23,10 +23,15 @@ LameXP Next ist ein Modernisierungs- und Fork-Projekt, das sich am ursprünglich
 - Vordefinierte und eigene portable Konvertierungsprofile; eigene Profile liegen in `LameXPNext.ini` im Programmverzeichnis
 - Automatische Vergabe konfliktfreier Ausgabedateinamen (`Datei (2).mp3`, `Datei (3).mp3`) ohne Überschreiben vorhandener Dateien, auch bei deaktivierter Metadatenbenennung
 - Dezente Statussymbole und Ergebnishinweise für einzelne Konvertierungen
+- Fortschrittsbalken je Datei und für den gesamten Stapel (bei unbekannter Quelldauer ohne erfundene Prozentwerte)
+- Asynchrone FFprobe-Prüfung der erzeugten Audiodatei auf Audio-Codec, Kanalzahl und Samplerate vor dem finalen Speichern
+- Direkt entpackbares GitHub-Actions-ZIP mit Anwendung und Codecs, ohne zusätzliches Innen-ZIP
 
 ### Tatsächlich überprüft
 
 Ein GitHub-Actions-Workflow hat bereits erfolgreich eine Windows-x64-Anwendung mit MSVC 2022/Qt 6 gebaut, gestartet und die Core-Tests ausgeführt. In einem Anwender-Praxistest wurden **WAV → FLAC, MP3 und Opus**, **FLAC → MP3**, die **metadatenbasierte Benennung der Ausgabedateien**, **Drag & Drop**, **JPG-Ablehnung**, die Auswahl von **MP3-Qualität und Opus-Bitrate** sowie die **Mono-/Stereo-Ausgabe** erfolgreich geprüft. Für **v0.10** wurden außerdem **MP3-CBR/ABR**, **Sampleratenauswahl** und das **Speichern sowie erneute Laden eigener Konvertierungsprofile** erfolgreich im Windows-Praxistest überprüft. Der v0.10-Pull-Request-Workflow hat erfolgreich gebaut und die automatisierten Tests bestanden. Für **v0.11** sind außerdem die **automatische Konfliktumbenennung**, die **Verarbeitung mehrerer gleichnamiger Quelldateien** ohne Überschreiben sowie die **Statusanzeige** im Windows-Praxistest bestätigt; die GitHub-Builds und Core-Tests waren ebenfalls erfolgreich.
+
+Für **v0.12** wurden die korrigierte Dateiliste, die Fortschrittsanzeige und das direkt entpackbare ZIP im Windows-Praxistest geprüft. Sechs erzeugte MP3-Ausgaben wurden als erfolgreich abgeschlossen angezeigt und ließen sich abspielen. Ein gezielter Fehlerfall mit absichtlich beschädigter Ausgabedatei war zu diesem Zeitpunkt noch nicht im Anwender-Praxistest geprüft.
 
 Das ist **keine** vollständige Regressionstest-Abdeckung und keine Garantie für sämtliche Formate, Dateien und Systeme.
 
@@ -36,17 +41,17 @@ Das ist **keine** vollständige Regressionstest-Abdeckung und keine Garantie fü
 - [Builds und Quellcode](https://github.com/3uhrmorgens/LameXP-Next)
 - [Entwicklung und Pull Requests](https://github.com/3uhrmorgens/LameXP-Next/pulls)
 
-Unter **Actions** einen erfolgreich abgeschlossenen Build öffnen und im Abschnitt **Artifacts** das Windows-Paket herunterladen, sofern ein solches Artefakt vorhanden ist. Für das Herunterladen von Actions-Artefakten kann eine GitHub-Anmeldung erforderlich sein. Der Upload-Schritt verwendet nun den korrekten Paketnamen; bitte bei einem konkreten Lauf prüfen, ob das Artefakt tatsächlich erstellt wurde.
+Unter **Actions** einen erfolgreich abgeschlossenen Build öffnen und im Abschnitt **Artifacts** das Windows-Paket herunterladen, sofern ein solches Artefakt vorhanden ist. Für das Herunterladen von Actions-Artefakten kann eine GitHub-Anmeldung erforderlich sein. Der Upload-Schritt stellt die Dateien direkt als einzelnes GitHub-Artefakt-ZIP bereit, ohne ein zweites ZIP im Inneren.
 
 Das ZIP auf einem Windows-10/11-x64-System entpacken und `LameXPNext.exe` starten. Der geplante Paketaufbau enthält `codecs/ffmpeg.exe` und `codecs/ffprobe.exe`. **Nicht aus Quellcode-Snapshots eine funktionsfähige EXE ableiten**; dafür den entsprechenden Build verwenden.
 
 ## In Entwicklung
 
-- FFprobe-Ausgabevalidierung vor endgültigem Speichern sowie echte, prozentuale Fortschrittsanzeige je Datei
+- Erweiterte Regressionstests für ungültige und beschädigte Ausgabedateien sowie verständliche, dauerhafte Validierungsanzeigen
 - Erweiterte automatische GUI-End-to-End-Tests unter Windows
 - Weitere Prüfung von Sonderfällen bei Codecs, Metadaten, Profilen und Fehlerbehandlung
 
-Die getesteten Funktionen aus [Pull Request #2](https://github.com/3uhrmorgens/LameXP-Next/pull/2), [Pull Request #3](https://github.com/3uhrmorgens/LameXP-Next/pull/3) und [Pull Request #4](https://github.com/3uhrmorgens/LameXP-Next/pull/4) wurden in `main` übernommen. Die Encoder-Parameter werden zusätzlich mit einem FFprobe-basierten Integrationstest geprüft.
+Die getesteten Funktionen aus [Pull Request #2](https://github.com/3uhrmorgens/LameXP-Next/pull/2), [Pull Request #3](https://github.com/3uhrmorgens/LameXP-Next/pull/3) und [Pull Request #4](https://github.com/3uhrmorgens/LameXP-Next/pull/4) und [Pull Request #7](https://github.com/3uhrmorgens/LameXP-Next/pull/7) wurden in `main` übernommen. Die Encoder-Parameter werden zusätzlich mit einem FFprobe-basierten Integrationstest geprüft.
 
 ## Entwicklung / Architektur
 
@@ -74,7 +79,7 @@ Die externen Audio-Smoke-Tests benötigen FFmpeg, FFprobe und ggf. LAME auf dem 
 
 **Entwicklungssoftware – keine offizielle stabile Veröffentlichung.** Vor öffentlicher Binärdistribution sind insbesondere die Original-LameXP-Lizenzbedingungen sowie die konkreten Lizenz- und Quellcodepflichten von **Qt, FFmpeg, LAME und weiteren Drittanbieterkomponenten** zu prüfen und zu dokumentieren. Nicht jede Codec-Binärdatei darf ohne weitere Bedingungen weiterverteilt werden.
 
-Weitere Informationen: [Portable v0.9](docs/PORTABLE_0.9.md) · [Encoder-Profile v0.10](docs/ENCODER_PROFILES.md) · [Zuverlässigkeit v0.11](docs/V0_11_RELIABILITY.md) · [Import und Build](docs/IMPORT_AND_BUILD.md).
+Weitere Informationen: [Portable v0.9](docs/PORTABLE_0.9.md) · [Encoder-Profile v0.10](docs/ENCODER_PROFILES.md) · [Zuverlässigkeit v0.11](docs/V0_11_RELIABILITY.md) · [Fortschritt & Ausgabevalidierung v0.12](docs/V0_12_PROGRESS_VALIDATION.md) · [Import und Build](docs/IMPORT_AND_BUILD.md).
 
 ---
 *Die README wird mit bestätigten Entwicklungsständen aktualisiert. Noch nicht freigegebene Features werden getrennt ausgewiesen.*
