@@ -45,6 +45,9 @@
 #include <QUrl>
 #include <algorithm>
 
+// Used by retry naming and the later batch-planning helper.
+QString foldPath(const QString& path);
+
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.13"));
     resize(1010, 720);
