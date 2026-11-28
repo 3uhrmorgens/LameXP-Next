@@ -77,7 +77,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LameXPNext-0.11-win-x64-portable
+          name: LameXPNext-0.12-win-x64-portable
           path: dist/
           include-hidden-files: false
           if-no-files-found: error
