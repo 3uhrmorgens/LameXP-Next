@@ -28,12 +28,16 @@ public:
     void setConcurrency(int concurrentJobs);
     bool enqueue(ConversionJob job, QString* error = nullptr);
     void cancelAll();
+    void setPaused(bool paused);
+    [[nodiscard]] bool isPaused() const;
+    int cancelPending(const QStringList& sources);
     [[nodiscard]] int pendingCount() const;
     [[nodiscard]] int runningCount() const;
 signals:
     void jobStarted(QString source);
     void jobFinished(QString source, QString destination, bool success, QString detail);
     void queueChanged(int pending, int running);
+    void queuePausedChanged(bool paused);
     void jobProgress(QString source, int percent); // -1 when source duration unavailable
 private:
     struct ActiveJob {
@@ -65,4 +69,5 @@ private:
     QQueue<ConversionJob> waiting_;
     QHash<QProcess*, std::shared_ptr<ActiveJob>> running_;
     bool cancelling_ = false;
+    bool paused_ = false;
 };
