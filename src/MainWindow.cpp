@@ -315,6 +315,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(&manager_, &JobManager::queuePausedChanged, this, [this](bool paused) {
         pauseButton_->setText(paused ? QStringLiteral("Warteschlange fortsetzen")
                                      : QStringLiteral("Warteschlange pausieren"));
+        status_->setText(QStringLiteral("Wartend: %1 | Aktiv: %2%3")
+            .arg(manager_.pendingCount()).arg(manager_.runningCount())
+            .arg(paused ? QStringLiteral(" | Pausiert") : QString{}));
     });
     connect(retry, &QPushButton::clicked, this, &MainWindow::retryFailedSelected);
     connect(details, &QPushButton::clicked, this, &MainWindow::showSelectedErrorDetails);
@@ -464,15 +467,29 @@ void MainWindow::retryFailedSelected() {
     for (const auto& job : retryJobs) progressBySource_.insert(job.source, 0);
     refreshTotalProgress();
     QStringList errors;
-    for (const auto& job : retryJobs) {
-        // Reuse the original pipeline and settings. Avoid any previously completed
-        // target; a failed job never replaces a finished output.
+    QSet<QString> retryTargets;
+    for (auto job : retryJobs) {
+        // Preserve encoder options, but reserve a new safe name if a target has
+        // appeared since the original attempt.
+        const QFileInfo original(job.destination);
+        const QString stem = original.completeBaseName();
+        const QString extension = original.suffix();
+        int suffix = 2;
+        while (QFileInfo::exists(job.destination) || retryTargets.contains(foldPath(job.destination))
+               || foldPath(job.destination) == foldPath(job.source)) {
+            job.destination = original.dir().filePath(
+                stem + QStringLiteral(" (%1).").arg(suffix++) + extension);
+            if (suffix > 10001) break;
+        }
+        retryTargets.insert(foldPath(job.destination));
         QString error;
-        if (!manager_.enqueue(job, &error)) {
-            errors << QFileInfo(job.source).fileName() + QStringLiteral(": ") + error;
+        if (suffix > 10001 || !manager_.enqueue(job, &error)) {
+            errors << QFileInfo(job.source).fileName() + QStringLiteral(": ")
+                       + (error.isEmpty() ? QStringLiteral("Kein sicherer Ausgabename frei.") : error);
             progressBySource_[job.source] = 100;
             ++batchCompleted_;
         } else {
+            lastJobs_.insert(job.source, job);
             failureDetails_.remove(job.source);
         }
     }
