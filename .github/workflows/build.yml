@@ -24,6 +24,7 @@ jobs:
           python3 tests/SmokeMetadata.py
           python3 tests/SmokeStreaming.py
           python3 tests/SmokeEncodingParameters.py
+          python3 tests/SmokeOutputValidation.py
   windows-x64:
     runs-on: windows-2022
     steps:
@@ -65,6 +66,9 @@ jobs:
       - name: Validate portable encoder outputs with FFprobe
         shell: pwsh
         run: python tests/SmokeEncodingParameters.py --ffmpeg dist/codecs/ffmpeg.exe --ffprobe dist/codecs/ffprobe.exe
+      - name: Check rejected invalid output files with packaged codecs
+        shell: pwsh
+        run: python tests/SmokeOutputValidation.py --ffmpeg dist/codecs/ffmpeg.exe --ffprobe dist/codecs/ffprobe.exe
       - name: Prepare offscreen Qt startup smoke test
         shell: pwsh
         run: |

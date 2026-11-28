@@ -1,4 +1,5 @@
 #include "JobManager.h"
+#include "OutputValidation.h"
 #include "core/ResourcePolicy.h"
 #include <QDir>
 #include <QFile>
@@ -166,27 +167,11 @@ void JobManager::startValidation(QProcess* proc) {
         if (status != QProcess::NormalExit || code != 0) {
             finish(proc, false, QStringLiteral("Ausgabeprüfung fehlgeschlagen (FFprobe-Prozess).")); return;
         }
-        QJsonParseError parseError;
-        const auto doc = QJsonDocument::fromJson(active->validationOutput, &parseError);
-        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-            finish(proc, false, QStringLiteral("Ausgabeprüfung: ungültige FFprobe-Daten.")); return;
-        }
-        const auto streams = doc.object().value(QStringLiteral("streams")).toArray();
-        bool valid = false;
-        for (const auto& value : streams) {
-            const auto stream = value.toObject();
-            if (stream.value(QStringLiteral("codec_type")).toString() != QStringLiteral("audio")) continue;
-            const QString codec = stream.value(QStringLiteral("codec_name")).toString();
-            const int channels = stream.value(QStringLiteral("channels")).toInt();
-            const int rate = stream.value(QStringLiteral("sample_rate")).toString().toInt();
-            const auto& job = active->job;
-            valid = codec == job.expectedCodec && channels >= 1 && rate > 0
-                && (job.expectedChannels == 0 || channels == job.expectedChannels)
-                && (job.expectedSampleRate == 0 || rate == job.expectedSampleRate);
-            break;
-        }
-        if (!valid) {
-            finish(proc, false, QStringLiteral("Ausgabeprüfung: Codec, Kanäle oder Samplerate stimmen nicht.")); return;
+        const QString error = validateOutputProbe(active->validationOutput,
+            {active->job.expectedCodec, active->job.expectedChannels, active->job.expectedSampleRate});
+        if (!error.isEmpty()) {
+            finish(proc, false, QStringLiteral("Ausgabeprüfung: ") + error);
+            return;
         }
         // Output might have been created after queue planning. Retry suffixes without
             // overwriting the original, any queued target or an active target.
