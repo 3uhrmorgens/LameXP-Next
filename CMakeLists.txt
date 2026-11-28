@@ -29,6 +29,7 @@ if(NOT LAMEXP_CORE_ONLY)
   if(BUILD_TESTING)
     add_executable(OutputValidationTests tests/OutputValidationTests.cpp
       src/OutputValidation.cpp src/OutputValidation.h)
+    target_include_directories(OutputValidationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(OutputValidationTests PRIVATE Qt6::Core)
     add_test(NAME OutputValidationTests COMMAND OutputValidationTests)
   endif()
