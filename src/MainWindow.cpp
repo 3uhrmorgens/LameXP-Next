@@ -26,6 +26,8 @@
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QColor>
+#include <QApplication>
+#include <QStyle>
 #include <QStandardPaths>
 #include <QThread>
 #include <QDragEnterEvent>
@@ -295,6 +297,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
             auto* item = files_->item(i);
             if (item->text() != source) continue;
             item->setToolTip(QStringLiteral("Konvertierung läuft …"));
+            item->setIcon(QApplication::style()->standardIcon(QStyle::SP_BrowserReload));
             item->setData(Qt::UserRole, QStringLiteral("running"));
             break;
         }
@@ -308,6 +311,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
                 ? QStringLiteral("Erfolgreich: %1").arg(destination)
                 : QStringLiteral("Fehlgeschlagen: %1").arg(detail));
             item->setForeground(ok ? QColor(24, 139, 75) : QColor(188, 57, 57));
+            item->setIcon(QApplication::style()->standardIcon(ok ? QStyle::SP_DialogApplyButton : QStyle::SP_MessageBoxCritical));
             break;
         }
         statusBar()->showMessage(QFileInfo(source).fileName() + (ok
