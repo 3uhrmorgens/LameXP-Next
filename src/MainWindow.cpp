@@ -13,6 +13,8 @@
 #include "MainWindow.h"
 #include <QWidget>
 #include <QVBoxLayout>
+#include <QScrollArea>
+#include <QToolButton>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QListWidget>
@@ -52,7 +54,7 @@ QString foldPath(const QString& path) {
 }
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
-    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.14"));
+    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.15"));
     resize(1010, 720);
     setAcceptDrops(true);
     auto* base = new QWidget(this);
@@ -74,7 +76,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         const auto path = QFileDialog::getOpenFileName(this, QStringLiteral("ffmpeg.exe auswählen"), {}, QStringLiteral("Programme (*.exe);;Alle Dateien (*)"));
         if (!path.isEmpty()) executable_->setText(path);
     });
-    exeRow->addWidget(executable_); exeRow->addWidget(browseExe); layout->addLayout(exeRow); layout->addWidget(nativeLame_);
+    exeRow->addWidget(executable_); exeRow->addWidget(browseExe);
+    auto* codecPanel = new QWidget(base);
+    auto* codecLayout = new QVBoxLayout(codecPanel);
+    codecLayout->setContentsMargins(0, 0, 0, 0);
+    codecLayout->addLayout(exeRow);
+    codecLayout->addWidget(nativeLame_);
     files_ = new QListWidget(base); files_->setObjectName(QStringLiteral("conversionFileList")); files_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     layout->addWidget(files_);
     files_->setAcceptDrops(true);
@@ -120,12 +127,80 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     workers_ = new QSpinBox(base); workers_->setRange(1, 32);
     workers_->setValue(lamexp::core::recommendedConcurrentJobs(QThread::idealThreadCount()));
     workers_->setToolTip(QStringLiteral("Anzahl gleichzeitig gestarteter Konvertierungen"));
-    row->addWidget(add); row->addWidget(clear); row->addStretch(); row->addWidget(format_);
-    row->addWidget(new QLabel(QStringLiteral("Jobs parallel:"), base)); row->addWidget(workers_);
+    row->addWidget(add); row->addWidget(clear); row->addStretch();
+    row->addWidget(new QLabel(QStringLiteral("Ausgabeformat:"), base));
+    format_->setObjectName(QStringLiteral("outputFormat"));
+    row->addWidget(format_);
     layout->addLayout(row);
+
+    auto* simpleRow = new QHBoxLayout();
+    auto* qualityLabel = new QLabel(QStringLiteral("Qualität:"), base);
+    qualityLabel->setObjectName(QStringLiteral("simpleQualityLabel"));
+    simpleRow->addWidget(qualityLabel);
+    simpleQuality_ = new QComboBox(base);
+    simpleQuality_->setObjectName(QStringLiteral("simpleQuality"));
+    simpleQuality_->addItem(QStringLiteral("Hoch"), QStringLiteral("high"));
+    simpleQuality_->addItem(QStringLiteral("Standard"), QStringLiteral("standard"));
+    simpleQuality_->addItem(QStringLiteral("Platzsparend"), QStringLiteral("compact"));
+    simpleQuality_->setCurrentIndex(1);
+    simpleQuality_->setToolTip(QStringLiteral("Vereinfachte Qualitätseinstellung. FLAC bleibt stets verlustfrei. Im Experten-Modus gelten die detaillierten Parameter."));
+    simpleRow->addWidget(simpleQuality_);
+    expertMode_ = new QCheckBox(QStringLiteral("Experten-Modus"), base);
+    expertMode_->setObjectName(QStringLiteral("expertMode"));
+    simpleRow->addStretch();
+    simpleRow->addWidget(expertMode_);
+    layout->addLayout(simpleRow);
+    expertPanel_ = new QScrollArea(base);
+    expertPanel_->setObjectName(QStringLiteral("expertPanel"));
+    auto* expertArea = static_cast<QScrollArea*>(expertPanel_);
+    expertArea->setWidgetResizable(true);
+    expertArea->setFrameShape(QFrame::NoFrame);
+    expertArea->setMaximumHeight(290);
+    auto* expertContent = new QWidget(expertArea);
+    auto* expertLayout = new QVBoxLayout(expertContent);
+    expertLayout->setContentsMargins(0, 0, 0, 0);
+    expertLayout->setSpacing(7);
+    const auto section = [expertContent, expertLayout](const QString& title, const QString& key,
+                                                        bool initiallyExpanded) -> QVBoxLayout* {
+        auto* header = new QToolButton(expertContent);
+        header->setObjectName(key + QStringLiteral("Header"));
+        header->setText(title);
+        header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        header->setArrowType(initiallyExpanded ? Qt::DownArrow : Qt::RightArrow);
+        header->setCheckable(true);
+        header->setChecked(initiallyExpanded);
+        header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        header->setStyleSheet(QStringLiteral(
+            "QToolButton { text-align: left; padding: 7px 9px; font-weight: 600;"
+            "border: 1px solid palette(mid); border-radius: 5px; }"));
+        expertLayout->addWidget(header);
+        auto* content = new QWidget(expertContent);
+        content->setObjectName(key + QStringLiteral("Content"));
+        auto* body = new QVBoxLayout(content);
+        body->setContentsMargins(10, 4, 6, 9);
+        body->setSpacing(7);
+        expertLayout->addWidget(content);
+        content->setVisible(initiallyExpanded);
+        QObject::connect(header, &QToolButton::toggled, content, [header, content](bool expanded) {
+            content->setVisible(expanded);
+            header->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+        });
+        return body;
+    };
+    auto* audioLayout = section(QStringLiteral("Audio"), QStringLiteral("expertAudio"), true);
+    auto* metadataLayout = section(QStringLiteral("Metadaten & Dateinamen"),
+                                   QStringLiteral("expertMetadata"), false);
+    auto* systemLayout = section(QStringLiteral("Encoder & Leistung"),
+                                 QStringLiteral("expertSystem"), false);
+    auto* workerRow = new QHBoxLayout();
+    workerRow->addWidget(new QLabel(QStringLiteral("Jobs parallel:"), expertPanel_));
+    workerRow->addWidget(workers_);
+    workerRow->addStretch();
+    systemLayout->addLayout(workerRow);
+    systemLayout->addWidget(codecPanel);
     auto* paramsRow = new QHBoxLayout();
     paramsRow->addWidget(new QLabel(QStringLiteral("MP3-Modus:"), base));
-    mp3RateMode_ = new QComboBox(base);
+    mp3RateMode_ = new QComboBox(base); mp3RateMode_->setObjectName(QStringLiteral("mp3RateMode"));
     mp3RateMode_->addItem(QStringLiteral("VBR"), 0);
     mp3RateMode_->addItem(QStringLiteral("ABR"), 1);
     mp3RateMode_->addItem(QStringLiteral("CBR"), 2);
@@ -137,13 +212,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     mp3Bitrate_->setCurrentIndex(10);
     paramsRow->addWidget(mp3Bitrate_);
     paramsRow->addWidget(new QLabel(QStringLiteral("MP3-VBR:"), base));
-    mp3Quality_ = new QComboBox(base);
+    mp3Quality_ = new QComboBox(base); mp3Quality_->setObjectName(QStringLiteral("mp3VbrQuality"));
     for (int q = 0; q <= 9; ++q) mp3Quality_->addItem(QStringLiteral("Qualität %1").arg(q), q);
     mp3Quality_->setCurrentIndex(2);
     mp3Quality_->setToolTip(QStringLiteral("FFmpeg libmp3lame -q:a; VBR 0 = höchste Qualität, 9 = kleinste Datei. Keine feste Bitrate."));
     paramsRow->addWidget(mp3Quality_);
     paramsRow->addWidget(new QLabel(QStringLiteral("Opus:"), base));
-    opusBitrate_ = new QComboBox(base);
+    opusBitrate_ = new QComboBox(base); opusBitrate_->setObjectName(QStringLiteral("opusBitrate"));
     for (const int kbps : {64, 96, 128, 160, 192, 256, 320})
         opusBitrate_->addItem(QStringLiteral("%1 kbit/s").arg(kbps), kbps);
     opusBitrate_->setCurrentIndex(2);
@@ -154,7 +229,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     channelMode_->addItem(QStringLiteral("Mono"), 1);
     channelMode_->addItem(QStringLiteral("Stereo"), 2);
     paramsRow->addWidget(channelMode_);
-    layout->addLayout(paramsRow);
+    audioLayout->addLayout(paramsRow);
     auto* sampleRow = new QHBoxLayout();
     sampleRow->addWidget(new QLabel(QStringLiteral("Samplerate:"), base));
     sampleRate_ = new QComboBox(base);
@@ -164,10 +239,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     sampleRate_->addItem(QStringLiteral("48.000 Hz"), 48000);
     sampleRow->addWidget(sampleRate_);
     sampleRow->addStretch();
-    layout->addLayout(sampleRow);
+    audioLayout->addLayout(sampleRow);
     auto* profileRow = new QHBoxLayout();
     profileRow->addWidget(new QLabel(QStringLiteral("Profil:"), base));
-    profiles_ = new QComboBox(base);
+    profiles_ = new QComboBox(base); profiles_->setObjectName(QStringLiteral("savedProfiles"));
     profiles_->addItem(QStringLiteral("Benutzerdefiniert"), QStringLiteral("custom"));
     profiles_->addItem(QStringLiteral("MP3 VBR V2"), QStringLiteral("builtin-vbr"));
     profiles_->addItem(QStringLiteral("MP3 CBR 320"), QStringLiteral("builtin-cbr"));
@@ -179,12 +254,27 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     for (const QString& name : portableSettings.childKeys())
         profiles_->addItem(name, QStringLiteral("user:") + name);
     portableSettings.endGroup();
+    // Remember the user's preference in the portable INI, not in the registry.
+    expertMode_->setChecked(portableSettings.value(QStringLiteral("ui/expertMode"), false).toBool());
+    expertPanel_->setVisible(expertMode_->isChecked());
+    simpleQuality_->setEnabled(!expertMode_->isChecked());
+    qualityLabel->setVisible(format_->currentData().toString() != QStringLiteral("flac"));
+    simpleQuality_->setVisible(format_->currentData().toString() != QStringLiteral("flac"));
+    connect(expertMode_, &QCheckBox::toggled, this, [this](bool enabled) {
+        expertPanel_->setVisible(enabled);
+        simpleQuality_->setEnabled(!enabled);
+        QSettings settings(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("LameXPNext.ini")), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("ui/expertMode"), enabled);
+        if (!enabled) applySimpleQuality();
+    });
+    connect(simpleQuality_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+        [this](int) { if (!expertMode_->isChecked()) applySimpleQuality(); });
     auto* saveProfile = new QPushButton(QStringLiteral("Profil speichern"), base);
     auto* deleteProfile = new QPushButton(QStringLiteral("Profil löschen"), base);
     profileRow->addWidget(profiles_, 1);
     profileRow->addWidget(saveProfile);
     profileRow->addWidget(deleteProfile);
-    layout->addLayout(profileRow);
+    audioLayout->addLayout(profileRow);
     auto apply = [this](const QVariantMap& profile) {
         applyingProfile_ = true;
         auto select = [](QComboBox* box, const QVariant& value) {
@@ -269,7 +359,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     parameters_ = new QLabel(base);
     parameters_->setWordWrap(true);
     layout->addWidget(parameters_);
-    connect(format_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] { updateParameterSummary(); });
+    connect(format_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, qualityLabel] {
+        const bool relevant = format_->currentData().toString() != QStringLiteral("flac");
+        qualityLabel->setVisible(relevant);
+        simpleQuality_->setVisible(relevant);
+        if (!expertMode_->isChecked() && !applyingProfile_) applySimpleQuality();
+        updateParameterSummary();
+    });
     connect(mp3Quality_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] { updateParameterSummary(); });
     connect(mp3RateMode_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] { updateParameterSummary(); });
     connect(mp3Bitrate_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] { updateParameterSummary(); });
@@ -277,6 +373,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     connect(opusBitrate_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] { updateParameterSummary(); });
     connect(channelMode_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] { updateParameterSummary(); });
     connect(nativeLame_, &QCheckBox::toggled, this, [this] { updateParameterSummary(); });
+    if (!expertMode_->isChecked()) applySimpleQuality();
     updateParameterSummary();
     // A manual edit must not leave a saved preset displayed as though it still matched.
     const auto markCustom = [this](int) {
@@ -293,21 +390,23 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* nameRow = new QHBoxLayout();
     auto* previewButton = new QPushButton(QStringLiteral("Vorschau / Ausgabeordner"), base);
     nameRow->addWidget(namePattern_, 1); nameRow->addWidget(previewButton);
-    layout->addWidget(autoNames_);
-    layout->addLayout(nameRow);
+    metadataLayout->addWidget(autoNames_);
+    metadataLayout->addLayout(nameRow);
     autoFolders_ = new QCheckBox(QStringLiteral("Unterordner nach Metadaten anlegen (optional)"), base);
     folderPattern_ = new QLineEdit(QStringLiteral("{artist}/{year} - {album}"), base);
     folderPattern_->setPlaceholderText(QStringLiteral("Beispiel: {artist}/{year} - {album}"));
     folderPattern_->setToolTip(QStringLiteral("Ordner mit / trennen. Erlaubt sind die gleichen Variablen wie beim Dateinamen."));
-    layout->addWidget(autoFolders_);
-    layout->addWidget(folderPattern_);
+    metadataLayout->addWidget(autoFolders_);
+    metadataLayout->addWidget(folderPattern_);
     preview_ = new QTableWidget(base);
     preview_->setColumnCount(2);
     preview_->setHorizontalHeaderLabels({QStringLiteral("Quelle"), QStringLiteral("Geplanter relativer Ausgabepfad")});
     preview_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     preview_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     preview_->setMaximumHeight(140);
-    layout->addWidget(preview_);
+    metadataLayout->addWidget(preview_);
+    expertArea->setWidget(expertContent);
+    layout->addWidget(expertPanel_);
     connect(previewButton, &QPushButton::clicked, this, [this] { prepare(false); });
     auto* action = new QHBoxLayout();
     auto* start = new QPushButton(QStringLiteral("Konvertieren"), base);
@@ -631,6 +730,28 @@ void MainWindow::refreshTotalProgress() {
         totalProgress_->setValue(qBound(0, sum / batchTotal_, 100));
         totalProgress_->setFormat(QStringLiteral("Gesamtfortschritt: %p%"));
     }
+}
+void MainWindow::applySimpleQuality() {
+    if (!simpleQuality_ || !format_ || applyingProfile_) return;
+    const QString format = format_->currentData().toString();
+    const QString quality = simpleQuality_->currentData().toString();
+    auto select = [](QComboBox* box, int value) {
+        const int index = box->findData(value);
+        if (index >= 0) box->setCurrentIndex(index);
+    };
+    // The same pipeline and validation are used for both UI modes.
+    // VBR 0/2/5 for high/standard/compact MP3. Opus 192/128/96 kbit/s.
+    const bool high = quality == QStringLiteral("high");
+    const bool compact = quality == QStringLiteral("compact");
+    select(mp3RateMode_, 0);
+    select(mp3Quality_, high ? 0 : compact ? 5 : 2);
+    select(opusBitrate_, high ? 192 : compact ? 96 : 128);
+    select(channelMode_, 0);
+    select(sampleRate_, 0);
+    nativeLame_->setChecked(false);
+    if (profiles_ && profiles_->currentIndex() != 0)
+        profiles_->setCurrentIndex(0);
+    updateParameterSummary();
 }
 void MainWindow::updateParameterSummary() {
     const QString format = format_->currentData().toString();
