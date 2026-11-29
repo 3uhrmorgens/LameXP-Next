@@ -133,7 +133,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     layout->addLayout(row);
 
     auto* simpleRow = new QHBoxLayout();
-    simpleRow->addWidget(new QLabel(QStringLiteral("Qualität:"), base));
+    auto* qualityLabel = new QLabel(QStringLiteral("Qualität:"), base);
+    qualityLabel->setObjectName(QStringLiteral("simpleQualityLabel"));
+    simpleRow->addWidget(qualityLabel);
     simpleQuality_ = new QComboBox(base);
     simpleQuality_->setObjectName(QStringLiteral("simpleQuality"));
     simpleQuality_->addItem(QStringLiteral("Hoch"), QStringLiteral("high"));
@@ -222,6 +224,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     expertMode_->setChecked(portableSettings.value(QStringLiteral("ui/expertMode"), false).toBool());
     expertPanel_->setVisible(expertMode_->isChecked());
     simpleQuality_->setEnabled(!expertMode_->isChecked());
+    qualityLabel->setVisible(format_->currentData().toString() != QStringLiteral("flac"));
+    simpleQuality_->setVisible(format_->currentData().toString() != QStringLiteral("flac"));
     connect(expertMode_, &QCheckBox::toggled, this, [this](bool enabled) {
         expertPanel_->setVisible(enabled);
         simpleQuality_->setEnabled(!enabled);
@@ -321,7 +325,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     parameters_ = new QLabel(base);
     parameters_->setWordWrap(true);
     layout->addWidget(parameters_);
-    connect(format_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] {
+    connect(format_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, qualityLabel] {
+        const bool relevant = format_->currentData().toString() != QStringLiteral("flac");
+        qualityLabel->setVisible(relevant);
+        simpleQuality_->setVisible(relevant);
         if (!expertMode_->isChecked() && !applyingProfile_) applySimpleQuality();
         updateParameterSummary();
     });
