@@ -1,0 +1,50 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "MainWindow.h"
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QWidget>
+#include <cassert>
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    MainWindow window;
+    auto* expert = window.findChild<QCheckBox*>(QStringLiteral("expertMode"));
+    auto* panel = window.findChild<QWidget*>(QStringLiteral("expertPanel"));
+    auto* quality = window.findChild<QComboBox*>(QStringLiteral("simpleQuality"));
+    auto* format = window.findChild<QComboBox*>(QStringLiteral("outputFormat"));
+    auto* mode = window.findChild<QComboBox*>(QStringLiteral("mp3RateMode"));
+    auto* mp3 = window.findChild<QComboBox*>(QStringLiteral("mp3VbrQuality"));
+    auto* opus = window.findChild<QComboBox*>(QStringLiteral("opusBitrate"));
+    auto* profiles = window.findChild<QComboBox*>(QStringLiteral("savedProfiles"));
+    assert(expert && panel && quality && format && mode && mp3 && opus && profiles);
+    expert->setChecked(false);
+    assert(!panel->isVisible() && quality->isEnabled());
+    format->setCurrentIndex(format->findData(QStringLiteral("mp3")));
+    quality->setCurrentIndex(quality->findData(QStringLiteral("high")));
+    assert(mp3->currentData().toInt() == 0 && mode->currentData().toInt() == 0);
+    quality->setCurrentIndex(quality->findData(QStringLiteral("compact")));
+    assert(mp3->currentData().toInt() == 5);
+    format->setCurrentIndex(format->findData(QStringLiteral("opus")));
+    quality->setCurrentIndex(quality->findData(QStringLiteral("high")));
+    assert(opus->currentData().toInt() == 192);
+    quality->setCurrentIndex(quality->findData(QStringLiteral("standard")));
+    assert(opus->currentData().toInt() == 128);
+    expert->setChecked(true);
+    window.show();
+    QCoreApplication::processEvents();
+    assert(panel->isVisible() && !quality->isEnabled());
+    // Advanced settings must not be silently overwritten by the simple preset.
+    mode->setCurrentIndex(mode->findData(2));
+    assert(mode->currentData().toInt() == 2);
+    quality->setCurrentIndex(quality->findData(QStringLiteral("compact")));
+    assert(mode->currentData().toInt() == 2);
+    expert->setChecked(false);
+    assert(!panel->isVisible() && quality->isEnabled());
+    assert(mode->currentData().toInt() == 0); // simple mode restores VBR preset
+    expert->setChecked(true); // leave portable preference on for the next test run
+    return 0;
+}
