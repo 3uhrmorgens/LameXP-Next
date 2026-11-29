@@ -52,7 +52,7 @@ QString foldPath(const QString& path) {
 }
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
-    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.13"));
+    setWindowTitle(QStringLiteral("LameXP Next — Portable Prototype 0.14"));
     resize(1010, 720);
     setAcceptDrops(true);
     auto* base = new QWidget(this);
@@ -82,6 +82,31 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     files_->installEventFilter(this);
     files_->viewport()->installEventFilter(this);
     files_->setToolTip(QStringLiteral("Audiodateien hierher ziehen oder über die Schaltfläche hinzufügen."));
+    auto* filterRow = new QHBoxLayout();
+    filterRow->addWidget(new QLabel(QStringLiteral("Dateiliste:"), base));
+    fileFilter_ = new QComboBox(base);
+    fileFilter_->addItem(QStringLiteral("Alle"), QStringLiteral("all"));
+    fileFilter_->addItem(QStringLiteral("Wartend"), QStringLiteral("pending"));
+    fileFilter_->addItem(QStringLiteral("Aktiv"), QStringLiteral("running"));
+    fileFilter_->addItem(QStringLiteral("Erfolgreich"), QStringLiteral("done"));
+    fileFilter_->addItem(QStringLiteral("Fehlgeschlagen"), QStringLiteral("failed"));
+    fileFilter_->addItem(QStringLiteral("Abgebrochen"), QStringLiteral("cancelled"));
+    fileFilter_->setToolTip(QStringLiteral("Nur die Anzeige wird gefiltert. Konvertierungsaufträge bleiben unverändert."));
+    filterRow->addWidget(fileFilter_);
+    auto* selectVisible = new QPushButton(QStringLiteral("Sichtbare auswählen"), base);
+    auto* clearFinished = new QPushButton(QStringLiteral("Abgeschlossene aus Liste entfernen"), base);
+    clearFinished->setToolTip(QStringLiteral("Entfernt erfolgreiche und abgebrochene Einträge aus der Liste, ohne Ausgabedateien zu löschen. Nur bei ruhender Warteschlange."));
+    filterRow->addWidget(selectVisible);
+    filterRow->addWidget(clearFinished);
+    filterRow->addStretch();
+    fileCounts_ = new QLabel(base);
+    filterRow->addWidget(fileCounts_);
+    layout->addLayout(filterRow);
+    connect(fileFilter_, QOverload<int>::of(&QComboBox::currentIndexChanged),
+        this, [this](int) { refreshFileFilterAndCounts(); });
+    connect(selectVisible, &QPushButton::clicked, this, &MainWindow::selectVisibleFiles);
+    connect(clearFinished, &QPushButton::clicked, this, &MainWindow::clearFinishedFiles);
+    refreshFileFilterAndCounts();
     auto* row = new QHBoxLayout();
     auto* add = new QPushButton(QStringLiteral("Dateien hinzufügen"), base);
     auto* clear = new QPushButton(QStringLiteral("Liste leeren"), base);
@@ -302,9 +327,26 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     totalProgress_->setFormat(QStringLiteral("Gesamtfortschritt: %p%"));
     totalProgress_->setToolTip(QStringLiteral("Mittelwert über die Dateien; ohne bekannte Audiodauer erscheint die Aktivität ohne Prozentwert."));
     layout->addWidget(totalProgress_);
+    batchSummary_ = new QLabel(QStringLiteral("Stapelübersicht: noch keine Konvertierung gestartet."), base);
+    batchSummary_->setToolTip(QStringLiteral("Zeigt die Ergebnisse des letzten Stapels. Nicht mit dem technischen Fortschrittswert verwechseln."));
+    layout->addWidget(batchSummary_);
     setCentralWidget(base);
     connect(add, &QPushButton::clicked, this, &MainWindow::addFiles);
-    connect(clear, &QPushButton::clicked, files_, &QListWidget::clear);
+    connect(clear, &QPushButton::clicked, this, [this] {
+        if (manager_.pendingCount() || manager_.runningCount() || scanner_.busy()) {
+            QMessageBox::information(this, QStringLiteral("Liste leeren"),
+                QStringLiteral("Bitte laufende Konvertierungen oder die Dateianalyse zuerst abschließen."));
+            return;
+        }
+        files_->clear();
+        lastJobs_.clear();
+        failureDetails_.clear();
+        progressBySource_.clear();
+        batchTotal_ = batchCompleted_ = batchSucceeded_ = batchFailed_ = batchCancelled_ = 0;
+        refreshTotalProgress();
+        batchSummary_->setText(QStringLiteral("Stapelübersicht: noch keine Konvertierung gestartet."));
+        refreshFileFilterAndCounts();
+    });
 
     connect(start, &QPushButton::clicked, this, [this] { prepare(true); });
     connect(&scanner_, &MetadataScanner::progress, this, [this](int done, int total) {
@@ -362,6 +404,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
                 if (auto* label = widget->findChild<QLabel*>())
                     label->setText(QStringLiteral("⟳ %1").arg(QFileInfo(source).fileName()));
             item->setData(Qt::UserRole, QStringLiteral("running"));
+            refreshFileFilterAndCounts();
             break;
         }
     });
@@ -398,12 +441,72 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         if (progressBySource_.contains(source)) {
             progressBySource_[source] = 100; // completed, including error/cancellation
             ++batchCompleted_;
+            if (ok) ++batchSucceeded_;
+            else if (detail == QStringLiteral("Abgebrochen.")
+                     || detail == QStringLiteral("Vor Start abgebrochen.")
+                     || detail == QStringLiteral("Wartender Auftrag entfernt."))
+                ++batchCancelled_;
+            else ++batchFailed_;
             refreshTotalProgress();
+            batchSummary_->setText(QStringLiteral("Stapel: %1 erfolgreich · %2 fehlgeschlagen · %3 abgebrochen · %4 von %5 abgeschlossen%6")
+                .arg(batchSucceeded_).arg(batchFailed_).arg(batchCancelled_)
+                .arg(batchCompleted_).arg(batchTotal_)
+                .arg(batchCompleted_ == batchTotal_ ? QStringLiteral(" ✓") : QString{}));
         }
+        refreshFileFilterAndCounts();
         statusBar()->showMessage(QFileInfo(source).fileName() + (ok
             ? QStringLiteral(" → ") + QFileInfo(destination).fileName() + QStringLiteral(" konvertiert und geprüft")
             : QStringLiteral(" fehlgeschlagen: ") + detail), 12000);
     });
+}
+void MainWindow::refreshFileFilterAndCounts() {
+    if (!files_ || !fileFilter_ || !fileCounts_) return;
+    int pending = 0, running = 0, done = 0, failed = 0, cancelled = 0, ready = 0;
+    const QString filter = fileFilter_->currentData().toString();
+    for (int i = 0; i < files_->count(); ++i) {
+        auto* item = files_->item(i);
+        const QString state = item->data(Qt::UserRole).toString();
+        if (state == QStringLiteral("pending")) ++pending;
+        else if (state == QStringLiteral("running")) ++running;
+        else if (state == QStringLiteral("done")) ++done;
+        else if (state == QStringLiteral("failed")) ++failed;
+        else if (state == QStringLiteral("cancelled")) ++cancelled;
+        else ++ready;
+        const bool visible = filter == QStringLiteral("all") ||
+            (filter == QStringLiteral("pending") && (state == QStringLiteral("pending") || state.isEmpty() || state == QStringLiteral("ready"))) ||
+            state == filter;
+        item->setHidden(!visible);
+        if (!visible) item->setSelected(false);
+    }
+    fileCounts_->setText(QStringLiteral("%1 Dateien · %2 bereit/wartend · %3 aktiv · %4 erfolgreich · %5 Fehler · %6 abgebrochen")
+        .arg(files_->count()).arg(ready + pending).arg(running).arg(done).arg(failed).arg(cancelled));
+}
+void MainWindow::selectVisibleFiles() {
+    for (int i = 0; i < files_->count(); ++i) {
+        auto* item = files_->item(i);
+        if (!item->isHidden()) item->setSelected(true);
+    }
+}
+void MainWindow::clearFinishedFiles() {
+    if (manager_.pendingCount() || manager_.runningCount() || scanner_.busy()) {
+        QMessageBox::information(this, QStringLiteral("Dateiliste"),
+            QStringLiteral("Abgeschlossene Einträge können erst bei ruhender Warteschlange entfernt werden."));
+        return;
+    }
+    int removed = 0;
+    for (int i = files_->count() - 1; i >= 0; --i) {
+        auto* item = files_->item(i);
+        const QString state = item->data(Qt::UserRole).toString();
+        if (state != QStringLiteral("done") && state != QStringLiteral("cancelled")) continue;
+        const QString source = item->data(Qt::UserRole + 1).toString();
+        delete files_->takeItem(i);
+        lastJobs_.remove(source);
+        failureDetails_.remove(source);
+        progressBySource_.remove(source);
+        ++removed;
+    }
+    refreshFileFilterAndCounts();
+    statusBar()->showMessage(QStringLiteral("%1 abgeschlossene Einträge aus der Liste entfernt; Ausgabedateien bleiben erhalten.").arg(removed), 6000);
 }
 QStringList MainWindow::selectedSources() const {
     QStringList sources;
@@ -469,7 +572,8 @@ void MainWindow::retryFailedSelected() {
     }
     progressBySource_.clear();
     batchTotal_ = retryJobs.size();
-    batchCompleted_ = 0;
+    batchCompleted_ = batchSucceeded_ = batchFailed_ = batchCancelled_ = 0;
+    batchSummary_->setText(QStringLiteral("Stapel: 0 von %1 abgeschlossen").arg(batchTotal_));
     for (const auto& job : retryJobs) progressBySource_.insert(job.source, 0);
     refreshTotalProgress();
     QStringList errors;
@@ -588,8 +692,10 @@ void MainWindow::addInputPaths(const QStringList& paths) {
             line->addWidget(bar);
             item->setSizeHint(content->sizeHint());
             files_->setItemWidget(item, content);
+            item->setData(Qt::UserRole, QStringLiteral("ready"));
         }
     }
+    refreshFileFilterAndCounts();
     if (rejected) QMessageBox::information(this, QStringLiteral("Dateien übersprungen"),
         QStringLiteral("%1 Einträge sind keine lesbaren Dateien.").arg(rejected));
 }
@@ -771,7 +877,8 @@ void MainWindow::startJobs() {
         return;
     }
     batchTotal_ = jobs.size();
-    batchCompleted_ = 0;
+    batchCompleted_ = batchSucceeded_ = batchFailed_ = batchCancelled_ = 0;
+    batchSummary_->setText(QStringLiteral("Stapel: 0 von %1 abgeschlossen").arg(batchTotal_));
     progressBySource_.clear();
     lastJobs_.clear();
     failureDetails_.clear();
@@ -794,6 +901,7 @@ void MainWindow::startJobs() {
     }
     for (const auto& job : jobs) progressBySource_.insert(job.source, 0);
     refreshTotalProgress();
+    refreshFileFilterAndCounts();
     manager_.setConcurrency(workers_->value());
     for(auto& job:jobs) {
         QString error;
