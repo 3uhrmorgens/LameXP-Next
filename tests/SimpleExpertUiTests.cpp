@@ -33,8 +33,15 @@ int main(int argc, char** argv) {
     assert(opus->currentData().toInt() == 192);
     quality->setCurrentIndex(quality->findData(QStringLiteral("standard")));
     assert(opus->currentData().toInt() == 128);
-    expert->setChecked(true);
     window.show();
+    QCoreApplication::processEvents();
+    format->setCurrentIndex(format->findData(QStringLiteral("flac")));
+    assert(!quality->isVisible()); // FLAC is always lossless
+    format->setCurrentIndex(format->findData(QStringLiteral("mp3")));
+    assert(quality->isVisible()); // quality is relevant for MP3
+    format->setCurrentIndex(format->findData(QStringLiteral("opus")));
+    assert(quality->isVisible()); // and for Opus
+    expert->setChecked(true);
     QCoreApplication::processEvents();
     assert(panel->isVisible() && !quality->isEnabled());
     // Advanced settings must not be silently overwritten by the simple preset.
