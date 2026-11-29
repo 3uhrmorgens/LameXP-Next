@@ -13,6 +13,7 @@
 #include "MainWindow.h"
 #include <QWidget>
 #include <QVBoxLayout>
+#include <QScrollArea>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QListWidget>
@@ -146,9 +147,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     simpleRow->addStretch();
     simpleRow->addWidget(expertMode_);
     layout->addLayout(simpleRow);
-    expertPanel_ = new QWidget(base);
+    expertPanel_ = new QScrollArea(base);
     expertPanel_->setObjectName(QStringLiteral("expertPanel"));
-    auto* expertLayout = new QVBoxLayout(expertPanel_);
+    auto* expertArea = static_cast<QScrollArea*>(expertPanel_);
+    expertArea->setWidgetResizable(true);
+    expertArea->setFrameShape(QFrame::NoFrame);
+    expertArea->setMaximumHeight(265);
+    auto* expertContent = new QWidget(expertArea);
+    auto* expertLayout = new QVBoxLayout(expertContent);
     expertLayout->setContentsMargins(0, 0, 0, 0);
     auto* workerRow = new QHBoxLayout();
     workerRow->addWidget(new QLabel(QStringLiteral("Jobs parallel:"), expertPanel_));
@@ -358,6 +364,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     preview_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     preview_->setMaximumHeight(140);
     expertLayout->addWidget(preview_);
+    expertArea->setWidget(expertContent);
     layout->addWidget(expertPanel_);
     connect(previewButton, &QPushButton::clicked, this, [this] { prepare(false); });
     auto* action = new QHBoxLayout();
