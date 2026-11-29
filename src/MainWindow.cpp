@@ -14,6 +14,7 @@
 #include <QWidget>
 #include <QVBoxLayout>
 #include <QScrollArea>
+#include <QToolButton>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QListWidget>
@@ -154,16 +155,49 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* expertArea = static_cast<QScrollArea*>(expertPanel_);
     expertArea->setWidgetResizable(true);
     expertArea->setFrameShape(QFrame::NoFrame);
-    expertArea->setMaximumHeight(265);
+    expertArea->setMaximumHeight(290);
     auto* expertContent = new QWidget(expertArea);
     auto* expertLayout = new QVBoxLayout(expertContent);
     expertLayout->setContentsMargins(0, 0, 0, 0);
+    expertLayout->setSpacing(7);
+    const auto section = [expertContent, expertLayout](const QString& title, const QString& key,
+                                                        bool initiallyExpanded) -> QVBoxLayout* {
+        auto* header = new QToolButton(expertContent);
+        header->setObjectName(key + QStringLiteral("Header"));
+        header->setText(title);
+        header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        header->setArrowType(initiallyExpanded ? Qt::DownArrow : Qt::RightArrow);
+        header->setCheckable(true);
+        header->setChecked(initiallyExpanded);
+        header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        header->setStyleSheet(QStringLiteral(
+            "QToolButton { text-align: left; padding: 7px 9px; font-weight: 600;"
+            "border: 1px solid palette(mid); border-radius: 5px; }"));
+        expertLayout->addWidget(header);
+        auto* content = new QWidget(expertContent);
+        content->setObjectName(key + QStringLiteral("Content"));
+        auto* body = new QVBoxLayout(content);
+        body->setContentsMargins(10, 4, 6, 9);
+        body->setSpacing(7);
+        expertLayout->addWidget(content);
+        content->setVisible(initiallyExpanded);
+        QObject::connect(header, &QToolButton::toggled, content, [header, content](bool expanded) {
+            content->setVisible(expanded);
+            header->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+        });
+        return body;
+    };
+    auto* audioLayout = section(QStringLiteral("Audio"), QStringLiteral("expertAudio"), true);
+    auto* metadataLayout = section(QStringLiteral("Metadaten & Dateinamen"),
+                                   QStringLiteral("expertMetadata"), false);
+    auto* systemLayout = section(QStringLiteral("Encoder & Leistung"),
+                                 QStringLiteral("expertSystem"), false);
     auto* workerRow = new QHBoxLayout();
     workerRow->addWidget(new QLabel(QStringLiteral("Jobs parallel:"), expertPanel_));
     workerRow->addWidget(workers_);
     workerRow->addStretch();
-    expertLayout->addLayout(workerRow);
-    expertLayout->addWidget(codecPanel);
+    systemLayout->addLayout(workerRow);
+    systemLayout->addWidget(codecPanel);
     auto* paramsRow = new QHBoxLayout();
     paramsRow->addWidget(new QLabel(QStringLiteral("MP3-Modus:"), base));
     mp3RateMode_ = new QComboBox(base); mp3RateMode_->setObjectName(QStringLiteral("mp3RateMode"));
@@ -195,7 +229,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     channelMode_->addItem(QStringLiteral("Mono"), 1);
     channelMode_->addItem(QStringLiteral("Stereo"), 2);
     paramsRow->addWidget(channelMode_);
-    expertLayout->addLayout(paramsRow);
+    audioLayout->addLayout(paramsRow);
     auto* sampleRow = new QHBoxLayout();
     sampleRow->addWidget(new QLabel(QStringLiteral("Samplerate:"), base));
     sampleRate_ = new QComboBox(base);
@@ -205,7 +239,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     sampleRate_->addItem(QStringLiteral("48.000 Hz"), 48000);
     sampleRow->addWidget(sampleRate_);
     sampleRow->addStretch();
-    expertLayout->addLayout(sampleRow);
+    audioLayout->addLayout(sampleRow);
     auto* profileRow = new QHBoxLayout();
     profileRow->addWidget(new QLabel(QStringLiteral("Profil:"), base));
     profiles_ = new QComboBox(base); profiles_->setObjectName(QStringLiteral("savedProfiles"));
@@ -240,7 +274,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     profileRow->addWidget(profiles_, 1);
     profileRow->addWidget(saveProfile);
     profileRow->addWidget(deleteProfile);
-    expertLayout->addLayout(profileRow);
+    audioLayout->addLayout(profileRow);
     auto apply = [this](const QVariantMap& profile) {
         applyingProfile_ = true;
         auto select = [](QComboBox* box, const QVariant& value) {
@@ -356,21 +390,21 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* nameRow = new QHBoxLayout();
     auto* previewButton = new QPushButton(QStringLiteral("Vorschau / Ausgabeordner"), base);
     nameRow->addWidget(namePattern_, 1); nameRow->addWidget(previewButton);
-    expertLayout->addWidget(autoNames_);
-    expertLayout->addLayout(nameRow);
+    metadataLayout->addWidget(autoNames_);
+    metadataLayout->addLayout(nameRow);
     autoFolders_ = new QCheckBox(QStringLiteral("Unterordner nach Metadaten anlegen (optional)"), base);
     folderPattern_ = new QLineEdit(QStringLiteral("{artist}/{year} - {album}"), base);
     folderPattern_->setPlaceholderText(QStringLiteral("Beispiel: {artist}/{year} - {album}"));
     folderPattern_->setToolTip(QStringLiteral("Ordner mit / trennen. Erlaubt sind die gleichen Variablen wie beim Dateinamen."));
-    expertLayout->addWidget(autoFolders_);
-    expertLayout->addWidget(folderPattern_);
+    metadataLayout->addWidget(autoFolders_);
+    metadataLayout->addWidget(folderPattern_);
     preview_ = new QTableWidget(base);
     preview_->setColumnCount(2);
     preview_->setHorizontalHeaderLabels({QStringLiteral("Quelle"), QStringLiteral("Geplanter relativer Ausgabepfad")});
     preview_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     preview_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     preview_->setMaximumHeight(140);
-    expertLayout->addWidget(preview_);
+    metadataLayout->addWidget(preview_);
     expertArea->setWidget(expertContent);
     layout->addWidget(expertPanel_);
     connect(previewButton, &QPushButton::clicked, this, [this] { prepare(false); });
