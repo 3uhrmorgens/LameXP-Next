@@ -55,6 +55,9 @@ private:
     QHash<QString, int> progressBySource_;
     int batchTotal_ = 0;
     int batchCompleted_ = 0;
+    int batchSucceeded_ = 0;
+    int batchFailed_ = 0;
+    int batchCancelled_ = 0;
     void refreshTotalProgress();
     void refreshFileFilterAndCounts();
     void selectVisibleFiles();
