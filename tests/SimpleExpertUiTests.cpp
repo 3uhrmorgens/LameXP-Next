@@ -7,6 +7,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QWidget>
+#include <QToolButton>
 #include <cassert>
 
 int main(int argc, char** argv) {
@@ -44,6 +45,25 @@ int main(int argc, char** argv) {
     expert->setChecked(true);
     QCoreApplication::processEvents();
     assert(panel->isVisible() && !quality->isEnabled());
+    auto* audioHeader = window.findChild<QToolButton*>(QStringLiteral("expertAudioHeader"));
+    auto* metadataHeader = window.findChild<QToolButton*>(QStringLiteral("expertMetadataHeader"));
+    auto* systemHeader = window.findChild<QToolButton*>(QStringLiteral("expertSystemHeader"));
+    auto* audioContent = window.findChild<QWidget*>(QStringLiteral("expertAudioContent"));
+    auto* metadataContent = window.findChild<QWidget*>(QStringLiteral("expertMetadataContent"));
+    auto* systemContent = window.findChild<QWidget*>(QStringLiteral("expertSystemContent"));
+    assert(audioHeader && metadataHeader && systemHeader);
+    assert(audioContent && metadataContent && systemContent);
+    assert(audioHeader->isChecked() && !metadataHeader->isChecked() && !systemHeader->isChecked());
+    assert(audioContent->isVisible() && !metadataContent->isVisible() && !systemContent->isVisible());
+    metadataHeader->click();
+    QCoreApplication::processEvents();
+    assert(metadataHeader->isChecked() && metadataContent->isVisible());
+    assert(!systemContent->isVisible());
+    systemHeader->click();
+    QCoreApplication::processEvents();
+    assert(systemHeader->isChecked() && systemContent->isVisible());
+    metadataHeader->click();
+    assert(!metadataHeader->isChecked() && !metadataContent->isVisible());
     // Advanced settings must not be silently overwritten by the simple preset.
     mode->setCurrentIndex(mode->findData(2));
     assert(mode->currentData().toInt() == 2);
