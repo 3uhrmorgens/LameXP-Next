@@ -49,10 +49,16 @@ private:
     QCheckBox* nativeLame_ = nullptr;
     QLabel* status_ = nullptr;
     QProgressBar* totalProgress_ = nullptr;
+    QComboBox* fileFilter_ = nullptr;
+    QLabel* fileCounts_ = nullptr;
+    QLabel* batchSummary_ = nullptr;
     QHash<QString, int> progressBySource_;
     int batchTotal_ = 0;
     int batchCompleted_ = 0;
     void refreshTotalProgress();
+    void refreshFileFilterAndCounts();
+    void selectVisibleFiles();
+    void clearFinishedFiles();
     void retryFailedSelected();
     void showSelectedErrorDetails();
     void cancelSelectedPending();
