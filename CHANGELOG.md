@@ -2,6 +2,15 @@
 
 Alle Versionen vor der ersten stabilen Veröffentlichung sind **Entwicklungs- und Teststände**. Änderungen werden erst nach erfolgreichem Build und – soweit relevant – Praxistest als bestätigt beschrieben.
 
+## v0.14 – Filterbare Dateiliste und Stapelübersicht (in `main` übernommen)
+
+- Statusfilter für alle, wartende, aktive, erfolgreiche, fehlgeschlagene und abgebrochene Dateien samt Live-Zähler.
+- Nur sichtbare Einträge auswählen und erfolgreiche/abgebrochene Listeneinträge sicher entfernen, ohne Audiodateien auf der Festplatte zu löschen.
+- Übersichtliche Stapelzusammenfassung mit getrennten Erfolg-, Fehler- und Abbruchzahlen.
+- Neuer automatisierter Qt-Offscreen-Test für Filter, Auswahl und Bereinigung; Windows- und Linux-CI für PR #10 erfolgreich.
+- Im Windows-Praxistest bestätigt: Statusfilter, »Sichtbare auswählen«, sichere Bereinigung und korrekte Stapelzusammenfassung.
+- [Pull Request #10](https://github.com/3uhrmorgens/LameXP-Next/pull/10) erfolgreich in `main` übernommen.
+
 ## v0.13 – Warteschlangensteuerung und Fehlerbehandlung (in `main` übernommen)
 
 - Warteschlange pausieren und fortsetzen, ohne bereits gestartete Encoder- und FFprobe-Prozesse zu unterbrechen.
