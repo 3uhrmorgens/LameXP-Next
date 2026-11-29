@@ -15,11 +15,15 @@ if(NOT LAMEXP_CORE_ONLY)
   qt_standard_project_setup()
   qt_add_executable(LameXPNext WIN32
   src/main.cpp
+  resources/icons.qrc
   src/MainWindow.cpp src/MainWindow.h
   src/JobManager.cpp src/JobManager.h
   src/OutputValidation.cpp src/OutputValidation.h
   src/MetadataScanner.cpp src/MetadataScanner.h
 )
+  if(WIN32)
+    target_sources(LameXPNext PRIVATE resources/app_icon.rc)
+  endif()
   target_link_libraries(LameXPNext PRIVATE Qt6::Core Qt6::Widgets LameXPCore)
   if(MSVC)
     target_compile_options(LameXPNext PRIVATE /W4 /permissive- /utf-8)
