@@ -2,11 +2,11 @@
 
 **Portabler Audio-Konverter für Windows 10/11 (x64) – Entwicklungsprojekt auf Basis von C++20 und Qt 6.**
 
-> **Aktueller Stand: v0.13 (Testversion).** Ein Windows-x64-Build und erste Konvertierungen wurden erfolgreich getestet. Die Anwendung ist noch keine abschließend getestete oder als offizielles Release freigegebene Version.
+> **Aktueller Stand: v0.14 (Testversion).** Ein Windows-x64-Build und erste Konvertierungen wurden erfolgreich getestet. Die Anwendung ist noch keine abschließend getestete oder als offizielles Release freigegebene Version.
 
 LameXP Next ist ein Modernisierungs- und Fork-Projekt, das sich am ursprünglichen [LameXP Release_421](https://sourceforge.net/p/lamexp/code/ci/Release_421/tree/) orientiert. Der Originalquellcode und MUtilities wurden noch **nicht vollständig portiert**. LameXP Next befindet sich daher weiterhin in Entwicklung.
 
-## Funktionen (v0.13)
+## Funktionen (v0.14)
 
 - Konvertierung zwischen mehreren Audioformaten, derzeit insbesondere **WAV, FLAC, MP3 und Opus**
 - **Portables Windows-x64-Paket** mit Qt-Laufzeitkomponenten und FFmpeg/FFprobe
@@ -29,6 +29,9 @@ LameXP Next ist ein Modernisierungs- und Fork-Projekt, das sich am ursprünglich
 - Warteschlange pausieren/fortsetzen, ohne bereits laufende Konvertierungen zu unterbrechen
 - Ausgewählte wartende Aufträge gezielt entfernen, ohne andere Aufträge abzubrechen
 - Fehlgeschlagene Aufträge mit den ursprünglichen Einstellungen erneut starten; Fehlerdetails mit Hinweisen anzeigen
+- Statusfilter für die Dateiliste (Alle, Wartend, Aktiv, Erfolgreich, Fehlgeschlagen, Abgebrochen) mit Live-Zähler
+- Sichtbare Dateien gemeinsam markieren und abgeschlossene Listeneinträge ohne Löschen der Audiodateien entfernen
+- Stapelzusammenfassung mit getrennten Erfolgs-, Fehler- und Abbruchzahlen
 
 ### Tatsächlich überprüft
 
@@ -37,6 +40,8 @@ Ein GitHub-Actions-Workflow hat bereits erfolgreich eine Windows-x64-Anwendung m
 Für **v0.12** wurden die korrigierte Dateiliste, die Fortschrittsanzeige und das direkt entpackbare ZIP im Windows-Praxistest geprüft. Sechs erzeugte MP3-Ausgaben wurden als erfolgreich abgeschlossen angezeigt und ließen sich abspielen. Ein gezielter Fehlerfall mit absichtlich beschädigter Ausgabedatei war zu diesem Zeitpunkt noch nicht im Anwender-Praxistest geprüft.
 
 Für **v0.13** wurden Warteschlangenpause und Fortsetzung mit laufenden Konvertierungen, gezieltes Entfernen markierter wartender Dateien, verständliche Fehlerdetails beim Umbenennen einer Quelldatei sowie ein anschließender erfolgreicher Wiederholungsversuch im Windows-Praxistest bestätigt. Die zugehörigen Windows- und Linux-CI-Workflows für PR #9 waren erfolgreich.
+
+Für **v0.14** wurden Statusfilter, »Sichtbare auswählen«, das sichere Entfernen abgeschlossener Listeneinträge bei erhaltenen Ausgabedateien und die Stapelzusammenfassung im Windows-Praxistest bestätigt. Windows- und Linux-CI einschließlich des neuen Qt-Offscreen-Tests waren erfolgreich. Die Änderungen wurden mit [PR #10](https://github.com/3uhrmorgens/LameXP-Next/pull/10) in `main` übernommen.
 
 Das ist **keine** vollständige Regressionstest-Abdeckung und keine Garantie für sämtliche Formate, Dateien und Systeme.
 
@@ -56,7 +61,7 @@ Das ZIP auf einem Windows-10/11-x64-System entpacken und `LameXPNext.exe` starte
 - Erweiterte automatische GUI-End-to-End-Tests unter Windows
 - Weitere Prüfung von Sonderfällen bei Codecs, Metadaten, Profilen und Fehlerbehandlung
 
-Die getesteten Funktionen aus [Pull Request #2](https://github.com/3uhrmorgens/LameXP-Next/pull/2), [Pull Request #3](https://github.com/3uhrmorgens/LameXP-Next/pull/3) und [Pull Request #4](https://github.com/3uhrmorgens/LameXP-Next/pull/4) sowie [Pull Request #7](https://github.com/3uhrmorgens/LameXP-Next/pull/7), [#8](https://github.com/3uhrmorgens/LameXP-Next/pull/8) und [#9](https://github.com/3uhrmorgens/LameXP-Next/pull/9) wurden in `main` übernommen. Die Encoder-Parameter werden zusätzlich mit einem FFprobe-basierten Integrationstest geprüft.
+Die getesteten Funktionen aus [Pull Request #2](https://github.com/3uhrmorgens/LameXP-Next/pull/2), [Pull Request #3](https://github.com/3uhrmorgens/LameXP-Next/pull/3) und [Pull Request #4](https://github.com/3uhrmorgens/LameXP-Next/pull/4) sowie [Pull Request #7](https://github.com/3uhrmorgens/LameXP-Next/pull/7), [#8](https://github.com/3uhrmorgens/LameXP-Next/pull/8) und [#9](https://github.com/3uhrmorgens/LameXP-Next/pull/9) sowie [#10](https://github.com/3uhrmorgens/LameXP-Next/pull/10) wurden in `main` übernommen. Die Encoder-Parameter werden zusätzlich mit einem FFprobe-basierten Integrationstest geprüft.
 
 ## Entwicklung / Architektur
 
@@ -85,7 +90,7 @@ Die externen Audio-Smoke-Tests benötigen FFmpeg, FFprobe und ggf. LAME auf dem 
 
 **Entwicklungssoftware – keine offizielle stabile Veröffentlichung.** Vor öffentlicher Binärdistribution sind insbesondere die Original-LameXP-Lizenzbedingungen sowie die konkreten Lizenz- und Quellcodepflichten von **Qt, FFmpeg, LAME und weiteren Drittanbieterkomponenten** zu prüfen und zu dokumentieren. Nicht jede Codec-Binärdatei darf ohne weitere Bedingungen weiterverteilt werden.
 
-Weitere Informationen: [Portable v0.9](docs/PORTABLE_0.9.md) · [Encoder-Profile v0.10](docs/ENCODER_PROFILES.md) · [Zuverlässigkeit v0.11](docs/V0_11_RELIABILITY.md) · [Fortschritt & Ausgabevalidierung v0.12](docs/V0_12_PROGRESS_VALIDATION.md) · [Warteschlange v0.13](docs/V0_13_QUEUE_CONTROLS.md) · [Import und Build](docs/IMPORT_AND_BUILD.md).
+Weitere Informationen: [Portable v0.9](docs/PORTABLE_0.9.md) · [Encoder-Profile v0.10](docs/ENCODER_PROFILES.md) · [Zuverlässigkeit v0.11](docs/V0_11_RELIABILITY.md) · [Fortschritt & Ausgabevalidierung v0.12](docs/V0_12_PROGRESS_VALIDATION.md) · [Warteschlange v0.13](docs/V0_13_QUEUE_CONTROLS.md) · [Dateiliste v0.14](docs/V0_14_FILE_LIST.md) · [Import und Build](docs/IMPORT_AND_BUILD.md).
 
 ---
 *Die README wird mit bestätigten Entwicklungsständen aktualisiert. Noch nicht freigegebene Features werden getrennt ausgewiesen.*
