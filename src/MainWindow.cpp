@@ -158,7 +158,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     expertLayout->addWidget(codecPanel);
     auto* paramsRow = new QHBoxLayout();
     paramsRow->addWidget(new QLabel(QStringLiteral("MP3-Modus:"), base));
-    mp3RateMode_ = new QComboBox(base);
+    mp3RateMode_ = new QComboBox(base); mp3RateMode_->setObjectName(QStringLiteral("mp3RateMode"));
     mp3RateMode_->addItem(QStringLiteral("VBR"), 0);
     mp3RateMode_->addItem(QStringLiteral("ABR"), 1);
     mp3RateMode_->addItem(QStringLiteral("CBR"), 2);
@@ -170,13 +170,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     mp3Bitrate_->setCurrentIndex(10);
     paramsRow->addWidget(mp3Bitrate_);
     paramsRow->addWidget(new QLabel(QStringLiteral("MP3-VBR:"), base));
-    mp3Quality_ = new QComboBox(base);
+    mp3Quality_ = new QComboBox(base); mp3Quality_->setObjectName(QStringLiteral("mp3VbrQuality"));
     for (int q = 0; q <= 9; ++q) mp3Quality_->addItem(QStringLiteral("Qualität %1").arg(q), q);
     mp3Quality_->setCurrentIndex(2);
     mp3Quality_->setToolTip(QStringLiteral("FFmpeg libmp3lame -q:a; VBR 0 = höchste Qualität, 9 = kleinste Datei. Keine feste Bitrate."));
     paramsRow->addWidget(mp3Quality_);
     paramsRow->addWidget(new QLabel(QStringLiteral("Opus:"), base));
-    opusBitrate_ = new QComboBox(base);
+    opusBitrate_ = new QComboBox(base); opusBitrate_->setObjectName(QStringLiteral("opusBitrate"));
     for (const int kbps : {64, 96, 128, 160, 192, 256, 320})
         opusBitrate_->addItem(QStringLiteral("%1 kbit/s").arg(kbps), kbps);
     opusBitrate_->setCurrentIndex(2);
@@ -200,7 +200,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     expertLayout->addLayout(sampleRow);
     auto* profileRow = new QHBoxLayout();
     profileRow->addWidget(new QLabel(QStringLiteral("Profil:"), base));
-    profiles_ = new QComboBox(base);
+    profiles_ = new QComboBox(base); profiles_->setObjectName(QStringLiteral("savedProfiles"));
     profiles_->addItem(QStringLiteral("Benutzerdefiniert"), QStringLiteral("custom"));
     profiles_->addItem(QStringLiteral("MP3 VBR V2"), QStringLiteral("builtin-vbr"));
     profiles_->addItem(QStringLiteral("MP3 CBR 320"), QStringLiteral("builtin-cbr"));
