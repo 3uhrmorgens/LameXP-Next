@@ -75,7 +75,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         if (!path.isEmpty()) executable_->setText(path);
     });
     exeRow->addWidget(executable_); exeRow->addWidget(browseExe); layout->addLayout(exeRow); layout->addWidget(nativeLame_);
-    files_ = new QListWidget(base); files_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    files_ = new QListWidget(base); files_->setObjectName(QStringLiteral("conversionFileList")); files_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     layout->addWidget(files_);
     files_->setAcceptDrops(true);
     files_->viewport()->setAcceptDrops(true);
@@ -85,6 +85,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* filterRow = new QHBoxLayout();
     filterRow->addWidget(new QLabel(QStringLiteral("Dateiliste:"), base));
     fileFilter_ = new QComboBox(base);
+    fileFilter_->setObjectName(QStringLiteral("jobStatusFilter"));
     fileFilter_->addItem(QStringLiteral("Alle"), QStringLiteral("all"));
     fileFilter_->addItem(QStringLiteral("Wartend"), QStringLiteral("pending"));
     fileFilter_->addItem(QStringLiteral("Aktiv"), QStringLiteral("running"));
@@ -94,7 +95,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     fileFilter_->setToolTip(QStringLiteral("Nur die Anzeige wird gefiltert. Konvertierungsaufträge bleiben unverändert."));
     filterRow->addWidget(fileFilter_);
     auto* selectVisible = new QPushButton(QStringLiteral("Sichtbare auswählen"), base);
+    selectVisible->setObjectName(QStringLiteral("selectVisibleFiles"));
     auto* clearFinished = new QPushButton(QStringLiteral("Abgeschlossene aus Liste entfernen"), base);
+    clearFinished->setObjectName(QStringLiteral("clearFinishedFiles"));
     clearFinished->setToolTip(QStringLiteral("Entfernt erfolgreiche und abgebrochene Einträge aus der Liste, ohne Ausgabedateien zu löschen. Nur bei ruhender Warteschlange."));
     filterRow->addWidget(selectVisible);
     filterRow->addWidget(clearFinished);
@@ -328,6 +331,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     totalProgress_->setToolTip(QStringLiteral("Mittelwert über die Dateien; ohne bekannte Audiodauer erscheint die Aktivität ohne Prozentwert."));
     layout->addWidget(totalProgress_);
     batchSummary_ = new QLabel(QStringLiteral("Stapelübersicht: noch keine Konvertierung gestartet."), base);
+    batchSummary_->setObjectName(QStringLiteral("batchOutcomeSummary"));
     batchSummary_->setToolTip(QStringLiteral("Zeigt die Ergebnisse des letzten Stapels. Nicht mit dem technischen Fortschrittswert verwechseln."));
     layout->addWidget(batchSummary_);
     setCentralWidget(base);
