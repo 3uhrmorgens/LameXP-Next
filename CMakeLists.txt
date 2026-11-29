@@ -46,6 +46,15 @@ if(NOT LAMEXP_CORE_ONLY)
     target_include_directories(FileListUiTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(FileListUiTests PRIVATE Qt6::Core Qt6::Widgets LameXPCore)
     add_test(NAME FileListUiTests COMMAND FileListUiTests)
+    add_executable(SimpleExpertUiTests tests/SimpleExpertUiTests.cpp
+      src/MainWindow.cpp src/MainWindow.h
+      src/JobManager.cpp src/JobManager.h
+      src/MetadataScanner.cpp src/MetadataScanner.h
+      src/OutputValidation.cpp src/OutputValidation.h)
+    target_include_directories(SimpleExpertUiTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(SimpleExpertUiTests PRIVATE Qt6::Core Qt6::Widgets LameXPCore)
+    add_test(NAME SimpleExpertUiTests COMMAND SimpleExpertUiTests)
+    set_tests_properties(SimpleExpertUiTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(FileListUiTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   endif()
   install(TARGETS LameXPNext RUNTIME DESTINATION bin)
