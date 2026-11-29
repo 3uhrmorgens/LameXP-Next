@@ -13,6 +13,7 @@ target_include_directories(LameXPCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 if(NOT LAMEXP_CORE_ONLY)
   find_package(Qt6 6.8 REQUIRED COMPONENTS Core Widgets)
   qt_standard_project_setup()
+  set(CMAKE_AUTORCC ON) # Ensure icon .qrc is compiled on Windows and other Qt platforms.
   qt_add_executable(LameXPNext WIN32
   src/main.cpp
   resources/icons.qrc
