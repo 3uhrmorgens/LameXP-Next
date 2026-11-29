@@ -38,6 +38,15 @@ if(NOT LAMEXP_CORE_ONLY)
     target_include_directories(QueueControlTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(QueueControlTests PRIVATE Qt6::Core LameXPCore)
     add_test(NAME QueueControlTests COMMAND QueueControlTests)
+    add_executable(FileListUiTests tests/FileListUiTests.cpp
+      src/MainWindow.cpp src/MainWindow.h
+      src/JobManager.cpp src/JobManager.h
+      src/MetadataScanner.cpp src/MetadataScanner.h
+      src/OutputValidation.cpp src/OutputValidation.h)
+    target_include_directories(FileListUiTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(FileListUiTests PRIVATE Qt6::Core Qt6::Widgets LameXPCore)
+    add_test(NAME FileListUiTests COMMAND FileListUiTests)
+    set_tests_properties(FileListUiTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   endif()
   install(TARGETS LameXPNext RUNTIME DESTINATION bin)
 endif()
