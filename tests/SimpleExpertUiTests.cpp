@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QWidget>
 #include <QToolButton>
+#include <QGroupBox>
 #include <cassert>
 
 int main(int argc, char** argv) {
@@ -22,6 +23,11 @@ int main(int argc, char** argv) {
     auto* opus = window.findChild<QComboBox*>(QStringLiteral("opusBitrate"));
     auto* profiles = window.findChild<QComboBox*>(QStringLiteral("savedProfiles"));
     assert(expert && panel && quality && format && mode && mp3 && opus && profiles);
+    auto* outputGroup = window.findChild<QGroupBox*>(QStringLiteral("outputGroup"));
+    auto* progressGroup = window.findChild<QGroupBox*>(QStringLiteral("progressGroup"));
+    assert(outputGroup && progressGroup);
+    assert(outputGroup->title() == QStringLiteral("2  Ausgabe && Qualität"));
+    assert(progressGroup->title() == QStringLiteral("3  Konvertierung && Fortschritt"));
     expert->setChecked(false);
     assert(!panel->isVisible() && quality->isEnabled());
     format->setCurrentIndex(format->findData(QStringLiteral("mp3")));
