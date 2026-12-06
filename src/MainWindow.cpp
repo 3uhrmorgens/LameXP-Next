@@ -74,11 +74,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     filesGroup->setObjectName(QStringLiteral("filesGroup"));
     auto* filesLayout = new QVBoxLayout(filesGroup);
     filesLayout->setSpacing(6);
-    auto* outputGroup = new QGroupBox(QStringLiteral("2  Ausgabe & Qualität"), base);
+    auto* outputGroup = new QGroupBox(QStringLiteral("2  Ausgabe && Qualität"), base);
     outputGroup->setObjectName(QStringLiteral("outputGroup"));
     auto* outputLayout = new QVBoxLayout(outputGroup);
     outputLayout->setSpacing(7);
-    auto* progressGroup = new QGroupBox(QStringLiteral("3  Konvertierung & Fortschritt"), base);
+    auto* progressGroup = new QGroupBox(QStringLiteral("3  Konvertierung && Fortschritt"), base);
     progressGroup->setObjectName(QStringLiteral("progressGroup"));
     auto* progressLayout = new QVBoxLayout(progressGroup);
     progressLayout->setSpacing(7);
@@ -216,9 +216,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
         return body;
     };
     auto* audioLayout = section(QStringLiteral("Audio"), QStringLiteral("expertAudio"), true);
-    auto* metadataLayout = section(QStringLiteral("Metadaten & Dateinamen"),
+    auto* metadataLayout = section(QStringLiteral("Metadaten && Dateinamen"),
                                    QStringLiteral("expertMetadata"), false);
-    auto* systemLayout = section(QStringLiteral("Encoder & Leistung"),
+    auto* systemLayout = section(QStringLiteral("Encoder && Leistung"),
                                  QStringLiteral("expertSystem"), false);
     auto* workerRow = new QHBoxLayout();
     workerRow->addWidget(new QLabel(QStringLiteral("Jobs parallel:"), expertPanel_));
