@@ -9,6 +9,7 @@
 #include <QWidget>
 #include <QToolButton>
 #include <QGroupBox>
+#include <QLabel>
 #include <cassert>
 
 int main(int argc, char** argv) {
@@ -26,8 +27,21 @@ int main(int argc, char** argv) {
     auto* outputGroup = window.findChild<QGroupBox*>(QStringLiteral("outputGroup"));
     auto* progressGroup = window.findChild<QGroupBox*>(QStringLiteral("progressGroup"));
     assert(outputGroup && progressGroup);
-    assert(outputGroup->title() == QStringLiteral("2  Ausgabe && Qualität"));
-    assert(progressGroup->title() == QStringLiteral("3  Konvertierung && Fortschritt"));
+    auto* step1 = window.findChild<QLabel*>(QStringLiteral("workflowStep1"));
+    auto* step2 = window.findChild<QLabel*>(QStringLiteral("workflowStep2"));
+    auto* step3 = window.findChild<QLabel*>(QStringLiteral("workflowStep3"));
+    auto* heading1 = window.findChild<QLabel*>(QStringLiteral("workflowHeading1"));
+    auto* heading2 = window.findChild<QLabel*>(QStringLiteral("workflowHeading2"));
+    auto* heading3 = window.findChild<QLabel*>(QStringLiteral("workflowHeading3"));
+    assert(step1 && step2 && step3 && heading1 && heading2 && heading3);
+    assert(step1->text() == QStringLiteral("1"));
+    assert(step2->text() == QStringLiteral("2"));
+    assert(step3->text() == QStringLiteral("3"));
+    assert(heading1->text() == QStringLiteral("Dateien auswählen"));
+    assert(heading2->text() == QStringLiteral("Ausgabe & Qualität"));
+    assert(heading3->text() == QStringLiteral("Konvertierung & Fortschritt"));
+    assert(heading1->font().weight() >= QFont::DemiBold);
+    assert(heading2->font().pointSizeF() > step2->font().pointSizeF());
     expert->setChecked(false);
     assert(!panel->isVisible() && quality->isEnabled());
     format->setCurrentIndex(format->findData(QStringLiteral("mp3")));
