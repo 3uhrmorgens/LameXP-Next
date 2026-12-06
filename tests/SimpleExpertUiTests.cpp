@@ -10,6 +10,8 @@
 #include <QToolButton>
 #include <QGroupBox>
 #include <QLabel>
+#include <QLayout>
+#include <QListWidget>
 #include <cassert>
 
 int main(int argc, char** argv) {
@@ -42,6 +44,17 @@ int main(int argc, char** argv) {
     assert(heading3->text() == QStringLiteral("Konvertierung & Fortschritt"));
     assert(heading1->font().weight() >= QFont::DemiBold);
     assert(heading2->font().pointSizeF() > step2->font().pointSizeF());
+    auto* filesGroup = window.findChild<QGroupBox*>(QStringLiteral("filesGroup"));
+    auto* list = window.findChild<QListWidget*>(QStringLiteral("conversionFileList"));
+    assert(filesGroup && list);
+    auto* filesLayout = filesGroup->layout();
+    assert(filesLayout && filesLayout->count() >= 4);
+    // Title first, followed by action row, filter row and finally the file list.
+    assert(filesLayout->itemAt(0)->layout());
+    assert(filesLayout->itemAt(0)->layout()->itemAt(1)->widget() == heading1);
+    assert(filesLayout->itemAt(1)->layout());
+    assert(filesLayout->itemAt(2)->layout());
+    assert(filesLayout->itemAt(3)->widget() == list);
     expert->setChecked(false);
     assert(!panel->isVisible() && quality->isEnabled());
     format->setCurrentIndex(format->findData(QStringLiteral("mp3")));
