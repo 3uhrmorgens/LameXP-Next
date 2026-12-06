@@ -70,18 +70,51 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* subtitle = new QLabel(QStringLiteral("Audiodateien einfach konvertieren"), base);
     subtitle->setStyleSheet(QStringLiteral("color: palette(mid);"));
     layout->addWidget(subtitle);
-    auto* filesGroup = new QGroupBox(QStringLiteral("1  Dateien auswählen"), base);
+    auto* filesGroup = new QGroupBox(base);
     filesGroup->setObjectName(QStringLiteral("filesGroup"));
     auto* filesLayout = new QVBoxLayout(filesGroup);
     filesLayout->setSpacing(6);
-    auto* outputGroup = new QGroupBox(QStringLiteral("2  Ausgabe && Qualität"), base);
+    auto* outputGroup = new QGroupBox(base);
     outputGroup->setObjectName(QStringLiteral("outputGroup"));
     auto* outputLayout = new QVBoxLayout(outputGroup);
     outputLayout->setSpacing(7);
-    auto* progressGroup = new QGroupBox(QStringLiteral("3  Konvertierung && Fortschritt"), base);
+    auto* progressGroup = new QGroupBox(base);
     progressGroup->setObjectName(QStringLiteral("progressGroup"));
     auto* progressLayout = new QVBoxLayout(progressGroup);
     progressLayout->setSpacing(7);
+    // Give each workflow step a clear heading, without making the step number compete
+    // with the label. Use Qt fonts/palette so Windows text scaling and themes apply.
+    const auto heading = [](QGroupBox* group, QVBoxLayout* groupLayout, const QString& number,
+                            const QString& title) {
+        group->setAccessibleName(number + QStringLiteral(" ") + title);
+        auto* headingRow = new QHBoxLayout();
+        headingRow->setSpacing(9);
+        auto* step = new QLabel(number, group);
+        step->setObjectName(QStringLiteral("workflowStep") + number);
+        QFont stepFont = step->font();
+        stepFont.setPointSizeF(qMax(10.0, stepFont.pointSizeF() + 1.0));
+        stepFont.setWeight(QFont::Medium);
+        step->setFont(stepFont);
+        QPalette muted = step->palette();
+        QColor mutedText = muted.color(QPalette::WindowText);
+        mutedText.setAlphaF(0.65);
+        muted.setColor(QPalette::WindowText, mutedText);
+        step->setPalette(muted);
+        auto* label = new QLabel(title, group);
+        label->setObjectName(QStringLiteral("workflowHeading") + number);
+        QFont headingFont = label->font();
+        headingFont.setPointSizeF(qMax(12.0, headingFont.pointSizeF() + 1.5));
+        headingFont.setWeight(QFont::DemiBold);
+        label->setFont(headingFont);
+        headingRow->addWidget(step);
+        headingRow->addWidget(label);
+        headingRow->addStretch();
+        groupLayout->insertLayout(0, headingRow);
+    };
+    heading(filesGroup, filesLayout, QStringLiteral("1"), QStringLiteral("Dateien auswählen"));
+    heading(outputGroup, outputLayout, QStringLiteral("2"), QStringLiteral("Ausgabe & Qualität"));
+    heading(progressGroup, progressLayout, QStringLiteral("3"),
+            QStringLiteral("Konvertierung & Fortschritt"));
 
     auto* exeRow = new QHBoxLayout();
     const QString localCodec = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("codecs/ffmpeg.exe"));
