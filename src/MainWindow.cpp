@@ -16,6 +16,7 @@
 #include <QScrollArea>
 #include <QToolButton>
 #include <QGroupBox>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QListWidget>
@@ -225,48 +226,40 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     workerRow->addStretch();
     systemLayout->addLayout(workerRow);
     systemLayout->addWidget(codecPanel);
-    auto* paramsRow = new QHBoxLayout();
-    paramsRow->addWidget(new QLabel(QStringLiteral("MP3-Modus:"), base));
+    auto* paramsForm = new QFormLayout();
+    paramsForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     mp3RateMode_ = new QComboBox(base); mp3RateMode_->setObjectName(QStringLiteral("mp3RateMode"));
     mp3RateMode_->addItem(QStringLiteral("VBR"), 0);
     mp3RateMode_->addItem(QStringLiteral("ABR"), 1);
     mp3RateMode_->addItem(QStringLiteral("CBR"), 2);
-    paramsRow->addWidget(mp3RateMode_);
-    paramsRow->addWidget(new QLabel(QStringLiteral("MP3-Bitrate:"), base));
+    paramsForm->addRow(QStringLiteral("MP3-Modus:"), mp3RateMode_);
     mp3Bitrate_ = new QComboBox(base);
     for (const int rate : {32,40,48,56,64,80,96,112,128,160,192,224,256,320})
         mp3Bitrate_->addItem(QStringLiteral("%1 kbit/s").arg(rate), rate);
     mp3Bitrate_->setCurrentIndex(10);
-    paramsRow->addWidget(mp3Bitrate_);
-    paramsRow->addWidget(new QLabel(QStringLiteral("MP3-VBR:"), base));
+    paramsForm->addRow(QStringLiteral("MP3-Bitrate:"), mp3Bitrate_);
     mp3Quality_ = new QComboBox(base); mp3Quality_->setObjectName(QStringLiteral("mp3VbrQuality"));
     for (int q = 0; q <= 9; ++q) mp3Quality_->addItem(QStringLiteral("Qualität %1").arg(q), q);
     mp3Quality_->setCurrentIndex(2);
     mp3Quality_->setToolTip(QStringLiteral("FFmpeg libmp3lame -q:a; VBR 0 = höchste Qualität, 9 = kleinste Datei. Keine feste Bitrate."));
-    paramsRow->addWidget(mp3Quality_);
-    paramsRow->addWidget(new QLabel(QStringLiteral("Opus:"), base));
+    paramsForm->addRow(QStringLiteral("MP3-VBR:"), mp3Quality_);
     opusBitrate_ = new QComboBox(base); opusBitrate_->setObjectName(QStringLiteral("opusBitrate"));
     for (const int kbps : {64, 96, 128, 160, 192, 256, 320})
         opusBitrate_->addItem(QStringLiteral("%1 kbit/s").arg(kbps), kbps);
     opusBitrate_->setCurrentIndex(2);
-    paramsRow->addWidget(opusBitrate_);
-    paramsRow->addWidget(new QLabel(QStringLiteral("Kanäle:"), base));
+    paramsForm->addRow(QStringLiteral("Opus:"), opusBitrate_);
     channelMode_ = new QComboBox(base);
     channelMode_->addItem(QStringLiteral("Original"), 0);
     channelMode_->addItem(QStringLiteral("Mono"), 1);
     channelMode_->addItem(QStringLiteral("Stereo"), 2);
-    paramsRow->addWidget(channelMode_);
-    audioLayout->addLayout(paramsRow);
-    auto* sampleRow = new QHBoxLayout();
-    sampleRow->addWidget(new QLabel(QStringLiteral("Samplerate:"), base));
+    paramsForm->addRow(QStringLiteral("Kanäle:"), channelMode_);
     sampleRate_ = new QComboBox(base);
     sampleRate_->addItem(QStringLiteral("Quelle (automatisch)"), 0);
     sampleRate_->addItem(QStringLiteral("32.000 Hz"), 32000);
     sampleRate_->addItem(QStringLiteral("44.100 Hz"), 44100);
     sampleRate_->addItem(QStringLiteral("48.000 Hz"), 48000);
-    sampleRow->addWidget(sampleRate_);
-    sampleRow->addStretch();
-    audioLayout->addLayout(sampleRow);
+    paramsForm->addRow(QStringLiteral("Samplerate:"), sampleRate_);
+    audioLayout->addLayout(paramsForm);
     auto* profileRow = new QHBoxLayout();
     profileRow->addWidget(new QLabel(QStringLiteral("Profil:"), base));
     profiles_ = new QComboBox(base); profiles_->setObjectName(QStringLiteral("savedProfiles"));
@@ -287,8 +280,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     simpleQuality_->setEnabled(!expertMode_->isChecked());
     qualityLabel->setVisible(format_->currentData().toString() != QStringLiteral("flac"));
     simpleQuality_->setVisible(format_->currentData().toString() != QStringLiteral("flac"));
-    connect(expertMode_, &QCheckBox::toggled, this, [this](bool enabled) {
+    connect(expertMode_, &QCheckBox::toggled, this, [this, qualityLabel](bool enabled) {
         expertPanel_->setVisible(enabled);
+        const bool showSimpleQuality = !enabled && format_->currentData().toString() != QStringLiteral("flac");
+        qualityLabel->setVisible(showSimpleQuality);
+        simpleQuality_->setVisible(showSimpleQuality);
         simpleQuality_->setEnabled(!enabled);
         QSettings settings(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("LameXPNext.ini")), QSettings::IniFormat);
         settings.setValue(QStringLiteral("ui/expertMode"), enabled);
@@ -387,7 +383,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     parameters_->setWordWrap(true);
     outputLayout->addWidget(parameters_);
     connect(format_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, qualityLabel] {
-        const bool relevant = format_->currentData().toString() != QStringLiteral("flac");
+        const bool relevant = !expertMode_->isChecked() &&
+            format_->currentData().toString() != QStringLiteral("flac");
         qualityLabel->setVisible(relevant);
         simpleQuality_->setVisible(relevant);
         if (!expertMode_->isChecked() && !applyingProfile_) applySimpleQuality();
@@ -468,9 +465,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     batchSummary_->setObjectName(QStringLiteral("batchOutcomeSummary"));
     batchSummary_->setToolTip(QStringLiteral("Zeigt die Ergebnisse des letzten Stapels. Nicht mit dem technischen Fortschrittswert verwechseln."));
     progressLayout->addWidget(batchSummary_);
+    filesGroup->setMaximumHeight(390);
     layout->addWidget(filesGroup, 1);
     layout->addWidget(outputGroup);
     layout->addWidget(progressGroup);
+    layout->addStretch(1);
     setCentralWidget(base);
     connect(add, &QPushButton::clicked, this, &MainWindow::addFiles);
     connect(clear, &QPushButton::clicked, this, [this] {
