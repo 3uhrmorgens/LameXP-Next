@@ -13,6 +13,7 @@ class QCheckBox;
 class QTableWidget;
 class QProgressBar;
 class QPushButton;
+class QWidget;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -35,6 +36,10 @@ private:
     QList<ConversionJob> plannedJobs(const QString& dir, QStringList& errors);
     QListWidget* files_ = nullptr;
     QComboBox* format_ = nullptr;
+    QComboBox* simpleQuality_ = nullptr;
+    QCheckBox* expertMode_ = nullptr;
+    QWidget* expertPanel_ = nullptr;
+    void applySimpleQuality();
     QComboBox* mp3Quality_ = nullptr;
     QComboBox* mp3RateMode_ = nullptr;
     QComboBox* mp3Bitrate_ = nullptr;
