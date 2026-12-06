@@ -15,6 +15,7 @@
 #include <QVBoxLayout>
 #include <QScrollArea>
 #include <QToolButton>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QListWidget>
@@ -61,8 +62,26 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     auto* layout = new QVBoxLayout(base);
     auto* headline = new QLabel(QStringLiteral("LameXP Next  ·  Konvertierungsprototyp"), base);
     QFont font = headline->font(); font.setPointSize(17); font.setBold(true); headline->setFont(font);
+    layout->setContentsMargins(14, 12, 14, 12);
+    layout->setSpacing(9);
     layout->addWidget(headline);
-    layout->addWidget(new QLabel(QStringLiteral("Portabler Codec-Betrieb: FFmpeg und FFprobe werden im codecs-Ordner automatisch erkannt."), base));
+    headline->setText(QStringLiteral("LameXP Next"));
+    auto* subtitle = new QLabel(QStringLiteral("Audiodateien einfach konvertieren"), base);
+    subtitle->setStyleSheet(QStringLiteral("color: palette(mid);"));
+    layout->addWidget(subtitle);
+    auto* filesGroup = new QGroupBox(QStringLiteral("1  Dateien auswählen"), base);
+    filesGroup->setObjectName(QStringLiteral("filesGroup"));
+    auto* filesLayout = new QVBoxLayout(filesGroup);
+    filesLayout->setSpacing(6);
+    auto* outputGroup = new QGroupBox(QStringLiteral("2  Ausgabe & Qualität"), base);
+    outputGroup->setObjectName(QStringLiteral("outputGroup"));
+    auto* outputLayout = new QVBoxLayout(outputGroup);
+    outputLayout->setSpacing(7);
+    auto* progressGroup = new QGroupBox(QStringLiteral("3  Konvertierung & Fortschritt"), base);
+    progressGroup->setObjectName(QStringLiteral("progressGroup"));
+    auto* progressLayout = new QVBoxLayout(progressGroup);
+    progressLayout->setSpacing(7);
+
     auto* exeRow = new QHBoxLayout();
     const QString localCodec = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("codecs/ffmpeg.exe"));
     const QString portableCodec = QFileInfo(localCodec).isExecutable() ? localCodec : QString{};
@@ -82,8 +101,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     codecLayout->setContentsMargins(0, 0, 0, 0);
     codecLayout->addLayout(exeRow);
     codecLayout->addWidget(nativeLame_);
-    files_ = new QListWidget(base); files_->setObjectName(QStringLiteral("conversionFileList")); files_->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    layout->addWidget(files_);
+    files_ = new QListWidget(filesGroup); files_->setObjectName(QStringLiteral("conversionFileList")); files_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    files_->setMinimumHeight(155);
+    files_->setMaximumHeight(330);
+    filesLayout->addWidget(files_);
     files_->setAcceptDrops(true);
     files_->viewport()->setAcceptDrops(true);
     files_->installEventFilter(this);
@@ -111,7 +132,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     filterRow->addStretch();
     fileCounts_ = new QLabel(base);
     filterRow->addWidget(fileCounts_);
-    layout->addLayout(filterRow);
+    filesLayout->insertLayout(0, filterRow);
     connect(fileFilter_, QOverload<int>::of(&QComboBox::currentIndexChanged),
         this, [this](int) { refreshFileFilterAndCounts(); });
     connect(selectVisible, &QPushButton::clicked, this, &MainWindow::selectVisibleFiles);
@@ -127,11 +148,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     workers_ = new QSpinBox(base); workers_->setRange(1, 32);
     workers_->setValue(lamexp::core::recommendedConcurrentJobs(QThread::idealThreadCount()));
     workers_->setToolTip(QStringLiteral("Anzahl gleichzeitig gestarteter Konvertierungen"));
-    row->addWidget(add); row->addWidget(clear); row->addStretch();
-    row->addWidget(new QLabel(QStringLiteral("Ausgabeformat:"), base));
+    row->addWidget(add);
+    row->addWidget(clear);
+    row->addStretch();
+    filesLayout->insertLayout(0, row);
+    auto* formatRow = new QHBoxLayout();
+    formatRow->addWidget(new QLabel(QStringLiteral("Ausgabeformat:"), outputGroup));
     format_->setObjectName(QStringLiteral("outputFormat"));
-    row->addWidget(format_);
-    layout->addLayout(row);
+    formatRow->addWidget(format_);
+    formatRow->addStretch();
+    outputLayout->addLayout(formatRow);
 
     auto* simpleRow = new QHBoxLayout();
     auto* qualityLabel = new QLabel(QStringLiteral("Qualität:"), base);
@@ -149,13 +175,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     expertMode_->setObjectName(QStringLiteral("expertMode"));
     simpleRow->addStretch();
     simpleRow->addWidget(expertMode_);
-    layout->addLayout(simpleRow);
+    outputLayout->addLayout(simpleRow);
     expertPanel_ = new QScrollArea(base);
     expertPanel_->setObjectName(QStringLiteral("expertPanel"));
     auto* expertArea = static_cast<QScrollArea*>(expertPanel_);
     expertArea->setWidgetResizable(true);
     expertArea->setFrameShape(QFrame::NoFrame);
-    expertArea->setMaximumHeight(290);
+    expertArea->setMinimumHeight(120);
+    expertArea->setMaximumHeight(270);
     auto* expertContent = new QWidget(expertArea);
     auto* expertLayout = new QVBoxLayout(expertContent);
     expertLayout->setContentsMargins(0, 0, 0, 0);
@@ -358,7 +385,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     });
     parameters_ = new QLabel(base);
     parameters_->setWordWrap(true);
-    layout->addWidget(parameters_);
+    outputLayout->addWidget(parameters_);
     connect(format_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, qualityLabel] {
         const bool relevant = format_->currentData().toString() != QStringLiteral("flac");
         qualityLabel->setVisible(relevant);
@@ -406,7 +433,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     preview_->setMaximumHeight(140);
     metadataLayout->addWidget(preview_);
     expertArea->setWidget(expertContent);
-    layout->addWidget(expertPanel_);
+    outputLayout->addWidget(expertPanel_);
     connect(previewButton, &QPushButton::clicked, this, [this] { prepare(false); });
     auto* action = new QHBoxLayout();
     auto* start = new QPushButton(QStringLiteral("Konvertieren"), base);
@@ -414,25 +441,36 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     status_ = new QLabel(QStringLiteral("Bereit"), base);
     pauseButton_ = new QPushButton(QStringLiteral("Warteschlange pausieren"), base);
     pauseButton_->setToolTip(QStringLiteral("Bereits laufende Konvertierungen werden nicht unterbrochen. Nur neue Aufträge warten."));
-    action->addWidget(start); action->addWidget(pauseButton_); action->addWidget(stop);
-    action->addWidget(status_, 1); layout->addLayout(action);
+    start->setObjectName(QStringLiteral("convertPrimaryAction"));
+    start->setMinimumHeight(36);
+    start->setDefault(true);
+    start->setStyleSheet(QStringLiteral("QPushButton { font-weight: 600; padding-left: 18px; padding-right: 18px; }"));
+    action->addWidget(start);
+    action->addWidget(pauseButton_);
+    action->addWidget(stop);
+    action->addStretch(1);
+    action->addWidget(status_);
+    progressLayout->addLayout(action);
     auto* queueActions = new QHBoxLayout();
     auto* retry = new QPushButton(QStringLiteral("Fehlgeschlagene wiederholen"), base);
     auto* details = new QPushButton(QStringLiteral("Fehlerdetails"), base);
     auto* removePending = new QPushButton(QStringLiteral("Ausgewählte Wartende entfernen"), base);
     queueActions->addWidget(retry); queueActions->addWidget(details);
     queueActions->addWidget(removePending); queueActions->addStretch();
-    layout->addLayout(queueActions);
+    progressLayout->addLayout(queueActions);
     totalProgress_ = new QProgressBar(base);
     totalProgress_->setRange(0, 100);
     totalProgress_->setValue(0);
     totalProgress_->setFormat(QStringLiteral("Gesamtfortschritt: %p%"));
     totalProgress_->setToolTip(QStringLiteral("Mittelwert über die Dateien; ohne bekannte Audiodauer erscheint die Aktivität ohne Prozentwert."));
-    layout->addWidget(totalProgress_);
+    progressLayout->addWidget(totalProgress_);
     batchSummary_ = new QLabel(QStringLiteral("Stapelübersicht: noch keine Konvertierung gestartet."), base);
     batchSummary_->setObjectName(QStringLiteral("batchOutcomeSummary"));
     batchSummary_->setToolTip(QStringLiteral("Zeigt die Ergebnisse des letzten Stapels. Nicht mit dem technischen Fortschrittswert verwechseln."));
-    layout->addWidget(batchSummary_);
+    progressLayout->addWidget(batchSummary_);
+    layout->addWidget(filesGroup, 1);
+    layout->addWidget(outputGroup);
+    layout->addWidget(progressGroup);
     setCentralWidget(base);
     connect(add, &QPushButton::clicked, this, &MainWindow::addFiles);
     connect(clear, &QPushButton::clicked, this, [this] {
