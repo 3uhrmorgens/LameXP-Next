@@ -2,6 +2,16 @@
 
 Alle Versionen vor der ersten stabilen Veröffentlichung sind **Entwicklungs- und Teststände**. Änderungen werden erst nach erfolgreichem Build und – soweit relevant – Praxistest als bestätigt beschrieben.
 
+## v0.15 – Überarbeitete GUI, Easy-/Experten-Modus und App-Icon (in `main` übernommen)
+
+- Easy-Mode mit den Stufen Hoch, Standard und Platzsparend für MP3 und Opus; die wirkungslose Qualitätswahl bei FLAC wird ausgeblendet.
+- Experten-Modus mit drei aufklappbaren Bereichen: Audio, Metadaten & Dateinamen sowie Encoder & Leistung; Encoder-Pfade, alle bisherigen Optionen und gespeicherte Profile bleiben erreichbar.
+- Neues funktionales Audiokonverter-Icon in der Windows-EXE, Fenstertitelleiste und Taskleiste.
+- Oberfläche in die Arbeitsabschnitte Dateien auswählen, Ausgabe & Qualität und Konvertierung & Fortschritt gegliedert; auffälligere, halbfette Bereichstitel und dezente Schrittnummern.
+- Abschluss-Feinschliff: Überschrift des ersten Bereichs oberhalb der Aktionen/Filter platziert und Kontrast des Untertitels verbessert.
+- Automatisierte Qt-GUI-Tests und Windows/Linux-CI für den abschließenden Entwicklungsstand erfolgreich.
+- Windows-Praxistest und abschließender Sichttest bestätigt; [Pull Request #11](https://github.com/3uhrmorgens/LameXP-Next/pull/11) in `main` übernommen.
+
 ## v0.14 – Filterbare Dateiliste und Stapelübersicht (in `main` übernommen)
 
 - Statusfilter für alle, wartende, aktive, erfolgreiche, fehlgeschlagene und abgebrochene Dateien samt Live-Zähler.
