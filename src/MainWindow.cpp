@@ -68,7 +68,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     layout->addWidget(headline);
     headline->setText(QStringLiteral("LameXP Next"));
     auto* subtitle = new QLabel(QStringLiteral("Audiodateien einfach konvertieren"), base);
-    subtitle->setStyleSheet(QStringLiteral("color: palette(mid);"));
+    // Use the normal theme text color: palette(mid) can be nearly invisible in dark mode.
+    subtitle->setAccessibleName(QStringLiteral("Audiodateien einfach konvertieren"));
     layout->addWidget(subtitle);
     auto* filesGroup = new QGroupBox(base);
     filesGroup->setObjectName(QStringLiteral("filesGroup"));
@@ -166,7 +167,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     filterRow->addStretch();
     fileCounts_ = new QLabel(base);
     filterRow->addWidget(fileCounts_);
-    filesLayout->insertLayout(0, filterRow);
+    filesLayout->insertLayout(1, filterRow);
     connect(fileFilter_, QOverload<int>::of(&QComboBox::currentIndexChanged),
         this, [this](int) { refreshFileFilterAndCounts(); });
     connect(selectVisible, &QPushButton::clicked, this, &MainWindow::selectVisibleFiles);
@@ -185,7 +186,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), manager_(this) {
     row->addWidget(add);
     row->addWidget(clear);
     row->addStretch();
-    filesLayout->insertLayout(0, row);
+    filesLayout->insertLayout(1, row);
     auto* formatRow = new QHBoxLayout();
     formatRow->addWidget(new QLabel(QStringLiteral("Ausgabeformat:"), outputGroup));
     format_->setObjectName(QStringLiteral("outputFormat"));
